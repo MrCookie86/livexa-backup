@@ -1,0 +1,103 @@
+﻿# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+
+# LIVEXA iOS Cloud Build Security
+
+.env
+.env.*
+**/.env
+**/.env.*
+
+*.bak
+*.bak.*
+*backup*
+*Backup*
+*.before*
+*.zip
+*.7z
+*.rar
+*.log
+*.sql
+*.ps1
+*.apk
+*.aab
+*.keystore
+
+/.autobackups/
+/.expo-syntax-check/
+/.expo-temp-export/
+/.workflow/
+/supabase/
+/server-logs/
+/test-logs/
+/review-bundle/
+/plans/
+/tools/
+
+
+# Additional archive exclusions
+.expo
+.expo-syntax-check
+.expo-temp-export
+.workflow
+supabase
+server-logs
+test-logs
+review-bundle
+plans
+tools
+GiftStudio-before-*
+GiftStudio-rollback-*
+LiveSocial-Universal-GIF-Engine-v1
+pk_bilateral_fix
+pk_solo_return_fix
+_viewer_pk_safe_checkpoint
+*.bak-*
+*before-*
+*rollback*
+*.disabled
+*error.txt
+*errors.txt
+*-test.ts
+profile-dp-urls-*.txt
+

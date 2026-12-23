@@ -1,0 +1,48 @@
+﻿{
+    "name":  "livexa-beta-api",
+    "main":  "cloud-preflight.mjs",
+    "compatibility_date":  "2026-12-22",
+    "compatibility_flags":  [
+                                "nodejs_compat"
+                            ],
+    "workers_dev":  true,
+    "preview_urls":  false,
+    "durable_objects":  {
+                            "bindings":  [
+                                             {
+                                                 "name":  "LIVE_PRESENCE",
+                                                 "class_name":  "LivexaPresence"
+                                             },
+                                             {
+                                                 "name":  "LIVE_LIFECYCLE",
+                                                 "class_name":  "LivexaLifecycle"
+                                             }
+                                         ]
+                        },
+    "migrations":  [
+                       {
+                           "tag":  "presence-v1",
+                           "new_sqlite_classes":  [
+                                                      "LivexaPresence"
+                                                  ]
+                       },
+                       {
+                           "tag":  "lifecycle-v1",
+                           "new_sqlite_classes":  [
+                                                      "LivexaLifecycle"
+                                                  ]
+                       }
+                   ],
+    "triggers":  {
+                     "crons":  [
+                                   "* * * * *"
+                               ]
+                 },
+    "vars":  {
+                 "LIVEXA_CLOUD_READY":  "false",
+                 "LIVEXA_LIFECYCLE_READY":  "false",
+                 "LIVEXA_FIREBASE_READY":  "false",
+                 "LIVEXA_PUSH_WORKER_ENABLED":  "false",
+                 "LIVEXA_PUSH_VERIFICATION_ENABLED":  "false"
+             }
+}

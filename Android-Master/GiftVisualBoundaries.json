@@ -1,0 +1,684 @@
+[
+  {
+    "file": "Supercar-Transparent-Test.gif",
+    "width": 320,
+    "height": 568,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "Universe-Transparent-Test.gif",
+    "width": 320,
+    "height": 568,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "White-Snow-Lion-Clean-Top-Line.gif",
+    "width": 320,
+    "height": 568,
+    "transparentPadding": {
+      "top": 98,
+      "bottom": 138,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_White_Unicorn_Transparent.gif",
+    "width": 560,
+    "height": 315,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial-White-Arabian-Royal-Gift.gif",
+    "width": 360,
+    "height": 202,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial-Dubai-Desert-Safari.gif",
+    "width": 360,
+    "height": 640,
+    "transparentPadding": {
+      "top": 127,
+      "bottom": 127,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Atlantis_Dubai_Transparent.gif",
+    "width": 460,
+    "height": 258,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Private_Jet_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Luxury_Villa_Balanced_Transparent.gif",
+    "width": 576,
+    "height": 324,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Bunny_Heart_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 53,
+      "bottom": 47,
+      "left": 0,
+      "right": 69
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Cheers_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 89,
+      "bottom": 0,
+      "left": 56,
+      "right": 54
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Corgi_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 61,
+      "bottom": 43,
+      "left": 0,
+      "right": 51
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Cute_Kitten_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 57,
+      "bottom": 40,
+      "left": 0,
+      "right": 60
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Finger_Heart_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 68,
+      "bottom": 0,
+      "left": 81,
+      "right": 79
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Heart_Balloons_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 91,
+      "bottom": 0,
+      "left": 61,
+      "right": 64
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Mini_Fireworks_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 47,
+      "bottom": 48,
+      "left": 53,
+      "right": 52
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Pink_Heart_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 71,
+      "bottom": 78,
+      "left": 53,
+      "right": 52
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Rose_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 75,
+      "bottom": 0,
+      "left": 54,
+      "right": 57
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Teddy_Heart_Premium.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 82,
+      "bottom": 0,
+      "left": 53,
+      "right": 53
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Butterfly.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 26,
+      "left": 0,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Ice_Cream.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 6,
+      "left": 38,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Sunshine.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 3,
+      "left": 24,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Sweet_Donut.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 42,
+      "left": 0,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Baby_Panda.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 0,
+      "left": 38,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Surprise_Box.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 20,
+      "left": 37,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Baby_Fox.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 30,
+      "left": 0,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Rainbow.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 35,
+      "left": 38,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Happy_Duck.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 0,
+      "left": 24,
+      "right": 41
+    }
+  },
+  {
+    "file": "LiveSocial_Popular_Birthday_Cupcake.gif",
+    "width": 360,
+    "height": 360,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 9,
+      "left": 38,
+      "right": 10
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Crystal_Perfume.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 19,
+      "bottom": 0,
+      "left": 29,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Diamond_Microphone.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 29,
+      "bottom": 14,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Ruby_Lantern.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 26,
+      "bottom": 0,
+      "left": 33,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Royal_Headphones.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 28,
+      "bottom": 27,
+      "left": 0,
+      "right": 9
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Macaron_Tower.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 14,
+      "bottom": 5,
+      "left": 32,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Heart_Potion.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 27,
+      "bottom": 0,
+      "left": 33,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Royal_Roses.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 4,
+      "left": 32,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Golden_Teddy.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 24,
+      "bottom": 0,
+      "left": 33,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Crystal_Butterfly.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 6,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Royal_Cupcake.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 4,
+      "bottom": 0,
+      "left": 33,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Swan_Love.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 7,
+      "bottom": 6,
+      "left": 33,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Standard_Ruby_Treasure.gif",
+    "width": 300,
+    "height": 300,
+    "transparentPadding": {
+      "top": 16,
+      "bottom": 8,
+      "left": 26,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Bullet_Train_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Wolf_Moon_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Eagle_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Lion_NoGreenHalo_16x9.gif",
+    "width": 640,
+    "height": 360,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Black_Tiger_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Cosmic_Kingdom_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 7,
+      "bottom": 4,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Luxury_Yacht_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 5,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Jungle_Kingdom_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Royal_Car_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Desert_Falcon_Transparent.gif",
+    "width": 480,
+    "height": 270,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Space_Shuttle_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 44
+    }
+  },
+  {
+    "file": "LiveSocial_Kitten_Leopard_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Astronaut_Rocket_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Dolphin_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Falcon_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Luxury_Jets_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Cheetah_SinglePlay_Test.gif",
+    "width": 500,
+    "height": 282,
+    "transparentPadding": {
+      "top": 39,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Royal_Kitten_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 36,
+      "right": 76
+    }
+  },
+  {
+    "file": "LiveSocial_Dragon_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Sky_Whale_Transparent.gif",
+    "width": 540,
+    "height": 304,
+    "transparentPadding": {
+      "top": 5,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  },
+  {
+    "file": "LiveSocial_Superbike_Transparent.gif",
+    "width": 500,
+    "height": 282,
+    "transparentPadding": {
+      "top": 2,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    }
+  }
+]

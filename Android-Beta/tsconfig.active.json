@@ -1,0 +1,10 @@
+{
+    "include":  [
+                    "**/*.d.ts"
+                ],
+    "files":  [
+                  "./index.ts",
+                  "./App.tsx"
+              ],
+    "extends":  "./tsconfig.json"
+}

@@ -1,0 +1,21 @@
+﻿{
+    "name":  "livexa-beta-admin",
+    "main":  ".open-next/worker.js",
+    "compatibility_date":  "2026-12-23",
+    "compatibility_flags":  [
+                                "nodejs_compat"
+                            ],
+    "assets":  {
+                   "directory":  ".open-next/assets",
+                   "binding":  "ASSETS"
+               },
+    "services":  [
+                     {
+                         "binding":  "WORKER_SELF_REFERENCE",
+                         "service":  "livexa-beta-admin"
+                     }
+                 ],
+    "keep_vars":  true,
+    "workers_dev":  true,
+    "preview_urls":  false
+}

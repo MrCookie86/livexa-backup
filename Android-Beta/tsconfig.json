@@ -1,0 +1,20 @@
+{
+    "extends":  "expo/tsconfig.base",
+    "compilerOptions":  {
+                            "strict":  true
+                        },
+    "exclude":  [
+                    "backups",
+                    "review-bundle",
+                    "App.before-full-replace-20260929.tsx",
+                    "components/SfuLiveRoom.backup.tsx",
+                    "**/*.backup.tsx",
+                    "node_modules",
+                    "paid-gift-backups",
+                    "**/*-backup-*",
+                    "**/*-backups/**",
+                    "**/*.before-*.tsx",
+                    "**/*.before-*.ts",
+                    "**/*.backup.ts"
+                ]
+}

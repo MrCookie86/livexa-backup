@@ -1,0 +1,36 @@
+node_modules/
+.env*
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.bak*
+*.apk
+*.aab
+*.dump
+.next/
+.open-next/
+.wrangler/
+.gradle/
+.expo/
+local.properties
+key.properties
+google-services.json
+*firebase-adminsdk*
+*service-account*
+.dev.vars*
+
+# Historical development files
+*backup*
+*rollback*
+*checkpoint*
+*.before*
+*.diagnostic-backup
+*.quality-backup
+*.beauty-backup
+
+# Historical GiftStudio snapshots
+GiftStudio-before-*/
