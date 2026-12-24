@@ -167,7 +167,7 @@ export function useSmartProfilePlayers(
     p.pause();
   });
 
-  const current = selectedUri || null;
+  const current = activeVisible ? (selectedUri || null) : null;
 
   const nextUri = posts[index + 1]?.video_url;
 

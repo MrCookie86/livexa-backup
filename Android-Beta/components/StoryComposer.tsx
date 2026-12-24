@@ -53,7 +53,37 @@ export default function StoryComposer({onClose,onPublished,onPostMode,onLive,ava
  if(!types[ext]||(video?ext!=='mp4':ext==='mp4'))throw Error('Select JPEG, PNG, WebP or MP4 media.');if(asset.fileSize&&asset.fileSize>LIMIT)throw Error('Story media exceeds 50 MiB.');
  const {data,error}=await supabase.auth.getUser();if(error)throw error;const uid=data.user?.id;if(!uid)throw Error('Please sign in again.');
  if(pending.current&&pending.current.user!==uid)throw Error('Account changed. Close this composer.');
- if(!pending.current){const response=await fetch(asset.uri);if(!response.ok)throw Error('Cannot read media.');const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>LIMIT)throw Error('Invalid media size. Maximum 50 MiB.');const path=`${uid}/${randomUUID()}/story.${ext}`;pending.current={path,user:uid,uploaded:false};const result=await supabase.storage.from('livexa-stories').upload(path,bytes,{contentType:types[ext],upsert:false});if(result.error){pending.current=null;throw result.error;}pending.current.uploaded=true;}
+ if(!pending.current){
+ let prepared: import('./LivexaVideoCompressionEngine').LivexaCompressionResult|null=null;
+ let cleanup: typeof import('./LivexaVideoCompressionEngine').cleanupLivexaCompressedVideo|null=null;
+ try{
+ let uploadUri=asset.uri;
+ if(video){
+   const engine=await import('./LivexaVideoCompressionEngine');
+   cleanup=engine.cleanupLivexaCompressedVideo;
+   prepared=await engine.prepareLivexaVideo(asset.uri);
+   uploadUri=prepared.uri;
+
+   if(prepared.compressed&&!/\.mp4$/i.test(uploadUri.split('?')[0])){
+     throw Error('Unexpected compressed story format.');
+   }
+
+   const verified=await supabase.auth.getUser();
+   if(verified.error||verified.data.user?.id!==uid){
+     throw Error('Account changed. Please retry.');
+   }
+
+   console.log('[STORY_COMPRESSION]',{
+     compressed:prepared.compressed,
+     originalBytes:prepared.originalBytes,
+     outputBytes:prepared.outputBytes
+   });
+ }
+ const response=await fetch(uploadUri);if(!response.ok)throw Error('Cannot read media.');const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>LIMIT)throw Error('Invalid media size. Maximum 50 MiB.');const path=`${uid}/${randomUUID()}/story.${ext}`;pending.current={path,user:uid,uploaded:false};const result=await supabase.storage.from('livexa-stories').upload(path,bytes,{contentType:types[ext],upsert:false});if(result.error){pending.current=null;throw result.error;}pending.current.uploaded=true;
+ }finally{
+   if(prepared&&cleanup)cleanup(prepared);
+ }
+ }
  const path=pending.current.path;const existing=await supabase.from('livexa_stories').select('id').eq('user_id',uid).eq('object_path',path).maybeSingle();if(existing.error)throw existing.error;
  if(!existing.data){const r=await supabase.rpc('livexa_publish_story',{p_path:path,p_media_type:kind,p_caption:caption.trim(),p_audience:audience});if(r.error)throw r.error;if(!r.data)throw Error('Publishing confirmation missing. Retry.');}
  pending.current=null;onPublished();onClose();

@@ -5793,7 +5793,7 @@ function EditVideoScreen({ uri, initialColor, initialLayers, onSaveDraft, onBack
         <TextInput autoFocus multiline maxLength={100} value={draft.text} onChangeText={text=>setDraft(d=>d?{...d,text:text.split('\n').slice(0,4).join('\n')}:d)} placeholder="Type text" placeholderTextColor="#aaa" style={{color:draft.color,...videoTextFonts[draft.font],fontSize:Math.max(18,Math.min(w,h)*draft.size/100),minHeight:64,maxHeight:110,textAlign:'center',backgroundColor:'#303030',borderRadius:8,padding:8}}/>
         <ScrollView horizontal keyboardShouldPersistTaps="always" contentContainerStyle={{gap:8}}>{(Object.keys(videoTextFonts) as (keyof typeof videoTextFonts)[]).map(font=><Pressable key={font} onPress={()=>setDraft(d=>d?{...d,font}:d)} style={{padding:10,borderRadius:8,borderWidth:1,borderColor:draft.font===font?'white':'#555'}}><Text style={{color:'white',...videoTextFonts[font]}}>{font}</Text></Pressable>)}</ScrollView>
         <ScrollView horizontal keyboardShouldPersistTaps="always" contentContainerStyle={{gap:10}}>{['#ffffff','#000000','#ff4545','#ff9e37','#ffdb45','#19F45B','#36c4e7','#5579ff','#ad68ff','#ff5c75'].map(color=><Pressable key={color} accessibilityLabel={color} onPress={()=>setDraft(d=>d?{...d,color}:d)} style={{width:30,height:30,borderRadius:15,backgroundColor:color,borderWidth:2,borderColor:draft.color===color?'#19F45B':'#777'}}/>)}</ScrollView>
-        <View style={{flexDirection:'row',justifyContent:'space-around'}}>{[-1,1].map(n=><Pressable key={n} onPress={()=>setDraft(d=>d?{...d,size:clamp(d.size+n,3,15)}:d)} style={{padding:10}}><Text style={{color:'white'}}>A {n<0?'ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¹ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢':'+'}</Text></Pressable>)}<Pressable onPress={()=>finish(false)} style={{padding:10}}><Text style={{color:'white'}}>Cancel</Text></Pressable></View>
+        <View style={{flexDirection:'row',justifyContent:'space-around'}}>{[-1,1].map(n=><Pressable key={n} onPress={()=>setDraft(d=>d?{...d,size:clamp(d.size+n,3,15)}:d)} style={{padding:10}}><Text style={{color:'white'}}>A {n<0?'-':'+'}</Text></Pressable>)}<Pressable onPress={()=>finish(false)} style={{padding:10}}><Text style={{color:'white'}}>Cancel</Text></Pressable></View>
       </View>:<>
         <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:14,gap:9,height:38}}>
           <Pressable disabled={exporting||savingDraft} accessibilityLabel="Play/Pause" onPress={()=>player.playing?player.pause():player.play()}><Ionicons name={playback.playing?'pause':'play'} size={21} color="white"/></Pressable>
@@ -5840,6 +5840,8 @@ function PostVideoScreen({ uri, initialPost, onSaveDraft, onPublished, onBack, o
     publishingRef.current = true;
     setIsPublishing(true);
     setPhase('Preparing video...');
+    let preparedVideo: import('./components/LivexaVideoCompressionEngine').LivexaCompressionResult | null = null;
+    let cleanupVideo: typeof import('./components/LivexaVideoCompressionEngine').cleanupLivexaCompressedVideo | null = null;
 
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -5858,7 +5860,32 @@ function PostVideoScreen({ uri, initialPost, onSaveDraft, onPublished, onBack, o
 
       const objectPath = `${user.id}/${Date.now()}.${extension}`;
 
-      const fileResponse = await fetch(uri);
+      const compression = await import('./components/LivexaVideoCompressionEngine');
+      cleanupVideo = compression.cleanupLivexaCompressedVideo;
+      player.pause();
+
+      setPhase('Optimizing video...');
+      preparedVideo = await compression.prepareLivexaVideo(uri);
+
+      const uploadUri = preparedVideo.uri;
+
+      if (preparedVideo.compressed && !/\.mp4$/i.test(uploadUri.split('?')[0])) {
+        throw new Error('Unexpected compressed video format.');
+      }
+
+      const verifiedAuth = await supabase.auth.getUser();
+
+      if (verifiedAuth.error || verifiedAuth.data.user?.id !== user.id) {
+        throw new Error('Account changed. Please retry.');
+      }
+
+      console.log('[VIDEO_COMPRESSION]', {
+        compressed: preparedVideo.compressed,
+        originalBytes: preparedVideo.originalBytes,
+        outputBytes: preparedVideo.outputBytes,
+      });
+
+      const fileResponse = await fetch(uploadUri);
       if (!fileResponse.ok) throw new Error('Could not read the selected video. Please select it again.');
       // React Native may label local file URI blobs as text/plain even when the
       // selected asset is a video. Upload raw bytes and set the verified MIME type.
@@ -5882,7 +5909,7 @@ function PostVideoScreen({ uri, initialPost, onSaveDraft, onPublished, onBack, o
         const middleTimeMs = Number.isFinite(durationSeconds) && durationSeconds > 0
           ? Math.max(0, Math.floor((durationSeconds * 1000) / 2))
           : 1000;
-        const thumbnail = await (await import('expo-video-thumbnails')).getThumbnailAsync(uri, {
+        const thumbnail = await (await import('expo-video-thumbnails')).getThumbnailAsync(uploadUri, {
           time: coverTime === null ? middleTimeMs : Math.max(0, Math.min(Math.floor(coverTime * 1000), Math.max(0, Math.floor(durationSeconds * 1000) - 100))),
           quality: 0.85,
         });
@@ -5965,6 +5992,9 @@ function PostVideoScreen({ uri, initialPost, onSaveDraft, onPublished, onBack, o
         error?.message ?? 'Please check your connection and try again. If the video uploaded but the post failed, an unused file may remain in Storage.'
       );
     } finally {
+      if (preparedVideo && cleanupVideo) {
+        cleanupVideo(preparedVideo);
+      }
       publishingRef.current = false;
       setIsPublishing(false);
     }
@@ -7375,6 +7405,7 @@ function BottomLiveScreen({
       {/* MULTIGUEST_HOST_REAL_GIFT_PAYMENT_V1 */}
       <SharedLiveGiftStudio
         visible={giftStudioVisible}
+        paidComboScope={liveRoomNameRef.current}
         onClose={() => {
           setGiftStudioVisible(false);
           setGuestGiftRecipient(null);
@@ -8030,6 +8061,11 @@ function LiveScreen({
         !selectedLiveHost ||
         acceptedAudioGuestRoom !== selectedLiveHost.roomName) return;
 
+    // LIVE01: never request microphone publishing on a viewer grant.
+    if (!audioGuestParticipant.isMicrophoneEnabled &&
+        audioGuestParticipant.permissions?.canPublish !== true) {
+      return;
+    }
     setAudioGuestMicBusy(true);
     try {
       await audioGuestParticipant.setMicrophoneEnabled(
@@ -10055,6 +10091,7 @@ function LiveScreen({
         gifterLifetimeCoins={viewerGifterLifetimeCoins}
         hostOnlyRecipient={!!boostSelection || selectedLiveHost?.mode === 'multiGuest' /* MULTIGUEST_VIEWER_HOST_ONLY_GIFT_UI_V1 */}
         visible={viewerGiftStudioVisible && selectedLiveHost !== null}
+        paidComboScope={selectedLiveHost?.roomName ?? null}
         onClose={() => {
           setViewerGiftStudioVisible(false);
           setViewerGuestGiftRecipient(null);

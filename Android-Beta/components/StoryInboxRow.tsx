@@ -20,7 +20,18 @@ const storyFields='id,user_id,media_type,object_path,caption,created_at,expires_
 const profileFields='id,avatar_url,display_name,username';
 function displayName(p:Profile){return p.display_name||p.username||'User';}
 function Avatar({profile,small=false}:{profile:Profile|null;small?:boolean}){return profile?.avatar_url?<Image source={{uri:profile.avatar_url}} style={small?s.small:s.avatar}/>:<Ionicons name="person-circle-outline" size={small?34:52} color="#888"/>;}
-function Video({url,onEnd,onReady,onError,paused}:{url:string;onEnd:()=>void;onReady:()=>void;onError:()=>void;paused:boolean}){const player=useVideoPlayer(url,p=>{p.loop=false;p.play();});useEffect(()=>{const end=player.addListener('playToEnd',onEnd);const err=player.addListener('statusChange',e=>{if(e.status==='error')onError();});return()=>{end.remove();err.remove();};},[player,onEnd,onError]);useEffect(()=>{if(paused)player.pause();else player.play();},[player,paused]);return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} onFirstFrameRender={onReady}/>;}
+function Video({url,onEnd,onReady,onError,paused}:{url:string;onEnd:()=>void;onReady:()=>void;onError:()=>void;paused:boolean}){const player=useVideoPlayer(url,p=>{
+  p.loop=false;
+  if(Platform.OS==='android'){
+    p.bufferOptions={
+      preferredForwardBufferDuration:8,
+      minBufferForPlayback:2,
+      maxBufferBytes:8*1024*1024,
+      prioritizeTimeOverSizeThreshold:false
+    };
+  }
+  p.pause();
+});useEffect(()=>{const end=player.addListener('playToEnd',onEnd);const err=player.addListener('statusChange',e=>{if(e.status==='error')onError();});return()=>{end.remove();err.remove();};},[player,onEnd,onError]);useEffect(()=>{if(paused)player.pause();else player.play();},[player,paused]);return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} onFirstFrameRender={onReady}/>;}
 // Paginate relations and stories to avoid the default PostgREST row limit.
 async function pages<T>(fetchPage:(from:number,to:number)=>PromiseLike<{data:T[]|null;error:any}>):Promise<T[]>{const out:T[]=[];for(let from=0;;from+=200){const r=await fetchPage(from,from+199);if(r.error)throw r.error;const rows=r.data??[];out.push(...rows);if(rows.length<200)return out;}}
 export default function StoryInboxRow({
@@ -52,6 +63,14 @@ export default function StoryInboxRow({
  }|null>(null);
 
  const replyPaused=replyFocused||replyBusy||replyText.trim().length>0;
+  const [storyForeground,setStoryForeground]=useState(LivePresenceAppState.currentState==='active');
+
+  useEffect(()=>{
+    const subscription=LivePresenceAppState.addEventListener('change',state=>{
+      setStoryForeground(state==='active');
+    });
+    return()=>subscription.remove();
+  },[]);
  const seq=useRef(0),alive=useRef(true),selectedRef=useRef<string|null>(null),recorded=useRef(new Set<string>()),inflight=useRef(new Set<string>());
  const load=useCallback(async()=>{const n=++seq.current;let uid:string|undefined;try{const a=await supabase.auth.getUser();if(a.error)throw a.error;uid=a.data.user?.id;if(!uid)throw Error('Sign in to view stories');
  const [p,own]=await Promise.all([supabase.from('profiles').select(profileFields).eq('id',uid).single(),pages<Story>((f,t)=>supabase.from('livexa_stories').select(storyFields).eq('user_id',uid).gt('expires_at',new Date().toISOString()).order('created_at').order('id').range(f,t))]);if(p.error)throw p.error;
@@ -64,7 +83,7 @@ export default function StoryInboxRow({
  }catch(e:any){if(alive.current&&n===seq.current){if(!uid||uid!==profileRef.current){setProfile(null);setGroups([]);setSeen(new Set());profileRef.current=null;}else setGroups(prev=>prev.filter(g=>g.profile.id===uid));setError(e?.message||'Unable to load stories');}}},[]);
  const profileRef=useRef<string|null>(null);useEffect(()=>{profileRef.current=profile?.id??null;},[profile?.id]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;seq.current++;};},[]);
- useEffect(()=>{void load();const timer=setInterval(()=>{if(!selectedRef.current)void load();},30000);return()=>clearInterval(timer);},[load,refreshKey]);
+ useEffect(()=>{void load();const timer=setInterval(()=>{if(!selectedRef.current&&LivePresenceAppState.currentState==='active')void load();},30000);return()=>clearInterval(timer);},[load,refreshKey]);
  const [livePresence,setLivePresence] = useState<{
    ownerId:string;
    hosts:ActiveLiveHost[];
@@ -146,10 +165,78 @@ export default function StoryInboxRow({
    setReplyText('');
    setReplyFocused(false);
    selectedRef.current=id;setSelected(id);setMedia(null);setMediaError('');setLoaded(false);setCount(null);setHistory(null);setHistoryBusy(false);setReaction(null);setReactionReady(false);},[]);
- const close=useCallback(()=>{select(null);void load();},[select,load]);
+ const preparedStory=useRef<{
+    id:string;
+    owner:string;
+    url:string;
+    validUntil:number;
+  }|null>(null);
+
+  const close=useCallback(()=>{
+    preparedStory.current=null;
+    select(null);
+    void load();
+  },[select,load]);
  const open=(g:Group)=>{const active=g.stories.filter(x=>Date.parse(x.expires_at)>Date.now());if(!active.length){if(g.profile.id===profile?.id)onCreate();else void load();return;}setPlaylist(active);setViewerProfile(g.profile);const start=g.profile.id===profile?.id?active[0]:active.find(x=>!seen.has(x.id))??active[0];select(start.id);};
  const next=useCallback(()=>{const following=playlist.slice(index+1).find(x=>Date.parse(x.expires_at)>Date.now());if(following)select(following.id);else close();},[index,playlist,select,close]);
- useEffect(()=>{if(!current)return;let active=true;const id=current.id;const ttl=Math.min(60,Math.floor((Date.parse(current.expires_at)-Date.now())/1000));if(ttl<1){next();return;}const expiry=setTimeout(next,Math.max(0,Date.parse(current.expires_at)-Date.now()));void(async()=>{try{const r=await supabase.storage.from('livexa-stories').createSignedUrl(current.object_path,ttl);if(r.error)throw r.error;if(active&&selectedRef.current===id)setMedia({id,url:r.data.signedUrl});if(isOwn){const v=await supabase.from('livexa_story_views').select('story_id',{count:'exact',head:true}).eq('story_id',id);if(active&&!v.error)setCount(v.count);}}catch(e:any){if(active)setMediaError(e?.message||'Unable to load story');}})();return()=>{active=false;clearTimeout(expiry);};},[current?.id,isOwn,next,attempt]);
+ useEffect(()=>{
+    if(!storyForeground||!current||!loaded||!profile?.id){
+      preparedStory.current=null;
+      return;
+    }
+
+    const upcoming=playlist.slice(index+1).find(
+      x=>Date.parse(x.expires_at)>Date.now()
+    );
+
+    if(!upcoming)return;
+
+    let active=true;
+    const owner=profile.id;
+
+    const timer=setTimeout(async()=>{
+      try{
+        const auth=await supabase.auth.getUser();
+        if(!active||auth.error||auth.data.user?.id!==owner)return;
+
+        const ttl=Math.min(60,Math.floor(
+          (Date.parse(upcoming.expires_at)-Date.now())/1000
+        ));
+
+        if(ttl<10)return;
+
+        const started=Date.now();
+        const result=await supabase.storage
+          .from('livexa-stories')
+          .createSignedUrl(upcoming.object_path,ttl);
+
+        if(active&&!result.error&&
+          LivePresenceAppState.currentState==='active'){
+          preparedStory.current={
+            id:upcoming.id,
+            owner,
+            url:result.data.signedUrl,
+            validUntil:started+ttl*1000-5000
+          };
+        }
+      }catch{}
+    },1200);
+
+    return()=>{
+      active=false;
+      clearTimeout(timer);
+    };
+  },[storyForeground,current?.id,loaded,index,playlist,profile?.id]);
+
+  useEffect(()=>{if(!storyForeground){preparedStory.current=null;setMedia(null);setLoaded(false);return;}if(!current)return;let active=true;const id=current.id;const ttl=Math.min(60,Math.floor((Date.parse(current.expires_at)-Date.now())/1000));if(ttl<1){next();return;}const expiry=setTimeout(next,Math.max(0,Date.parse(current.expires_at)-Date.now()));void(async()=>{try{const cached=preparedStory.current;
+const auth=await supabase.auth.getUser();
+if(!active||selectedRef.current!==id)return;
+if(auth.error||!auth.data.user?.id||auth.data.user.id!==profile?.id)throw Error('Account changed');
+const reusable=!!cached&&cached.id===id&&cached.owner===auth.data.user.id&&cached.validUntil>Date.now();
+preparedStory.current=null;
+const r=reusable&&cached
+  ? {data:{signedUrl:cached.url},error:null}
+  : await supabase.storage.from('livexa-stories').createSignedUrl(current.object_path,ttl);if(r.error)throw r.error;if(active&&selectedRef.current===id)setMedia({id,url:r.data.signedUrl});if(isOwn){const v=await supabase.from('livexa_story_views').select('story_id',{count:'exact',head:true}).eq('story_id',id);if(active&&!v.error)setCount(v.count);}}catch(e:any){if(active)setMediaError(e?.message||'Unable to load story');}})();return()=>{active=false;clearTimeout(expiry);};},[current?.id,isOwn,next,attempt,storyForeground,profile?.id]);
  const ready=useCallback(()=>{if(!current||selectedRef.current!==current.id)return;setLoaded(true);if(isOwn||recorded.current.has(current.id)||inflight.current.has(current.id))return;const id=current.id;inflight.current.add(id);void(async()=>{try{const r=await supabase.rpc('livexa_mark_story_viewed',{p_story_id:id});if(r.error)throw r.error;recorded.current.add(id);if(alive.current)setSeen(prev=>new Set([...prev,id]));}catch(e:any){if(alive.current&&selectedRef.current===id)Alert.alert('Story view not recorded',e?.message||'Please reopen this story to retry.');}finally{inflight.current.delete(id);}})();},[current?.id,isOwn]);
  useEffect(()=>{if(!current||isOwn)return;let active=true;const id=current.id;void(async()=>{try{const r=await supabase.rpc('livexa_get_my_story_reaction',{p_story_id:id});if(r.error)throw r.error;if(active&&selectedRef.current===id){setReaction(r.data??null);setReactionReady(true);}}catch(e:any){if(active&&selectedRef.current===id){setReactionReady(false);}}})();return()=>{active=false;};},[current?.id,isOwn,reactionAttempt]);
  const react=async(value:string)=>{if(!current||isOwn||!loaded||!reactionReady||reactionLock.current||Date.parse(current.expires_at)<=Date.now())return;const id=current.id;reactionLock.current=true;setReactionBusy(true);try{const r=await supabase.rpc('livexa_set_my_story_reaction',{p_story_id:id,p_reaction:reaction===value?null:value});if(r.error)throw r.error;if(alive.current&&selectedRef.current===id)setReaction(r.data??null);}catch(e:any){if(alive.current&&selectedRef.current===id)Alert.alert('Story reaction',e?.message||'Unable to save reaction');}finally{reactionLock.current=false;if(alive.current)setReactionBusy(false);}};
@@ -233,7 +320,7 @@ export default function StoryInboxRow({
 
  const failed=useCallback(()=>{setMediaError('Unable to display media');setLoaded(false);},[]);
  const retry=()=>{setMedia(null);setMediaError('');setLoaded(false);setAttempt(a=>a+1);};
- useEffect(()=>{if(current?.media_type!=='photo'||!loaded||media?.id!==current.id||history!==null||historyBusy||mediaError||reactionBusy||replyPaused)return;const t=setTimeout(next,5000);return()=>clearTimeout(t);},[current?.id,loaded,media,next,history,historyBusy,mediaError,reactionBusy,replyPaused]);
+ useEffect(()=>{if(!storyForeground||current?.media_type!=='photo'||!loaded||media?.id!==current.id||history!==null||historyBusy||mediaError||reactionBusy||replyPaused)return;const t=setTimeout(next,5000);return()=>clearTimeout(t);},[current?.id,loaded,media,next,history,historyBusy,mediaError,reactionBusy,replyPaused,storyForeground]);
  const remove=()=>{if(!current||!isOwn||deleting)return;const id=current.id;Alert.alert('Delete Story?','This removes the story from viewing.',[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:async()=>{setDeleting(true);try{const r=await supabase.from('livexa_stories').delete().eq('id',id).eq('user_id',current.user_id).select('id');if(r.error)throw r.error;if(!r.data?.length)throw Error('Deletion not confirmed');close();}catch(e:any){Alert.alert('Story',e?.message||'Delete failed');}finally{setDeleting(false);}}}]);};
  const showHistory=async()=>{if(!current||!isOwn||historyBusy)return;const id=current.id;setHistoryBusy(true);try{const views=await pages<{viewer_id:string;viewed_at:string}>((f,t)=>supabase.from('livexa_story_views').select('viewer_id,viewed_at').eq('story_id',id).order('viewed_at',{ascending:false}).order('viewer_id').range(f,t));const ids=views.map(v=>v.viewer_id);const result:Profile[]=[];for(let i=0;i<ids.length;i+=100){const p=await supabase.from('profiles').select(profileFields).in('id',ids.slice(i,i+100));if(p.error)throw p.error;result.push(...(p.data??[]));}if(selectedRef.current===id){setCount(views.length);setHistory(ids.map(uid=>result.find(p=>p.id===uid)??{id:uid,avatar_url:null,display_name:'Unavailable profile',username:null}));}}catch(e:any){if(selectedRef.current===id)Alert.alert('Views',e?.message||'Unable to load viewers');}finally{if(selectedRef.current===id)setHistoryBusy(false);}};
  return <><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}><View style={s.tile}><Pressable accessibilityLabel={own.length?'View your story':'Create your story'} onPress={()=>profile&&own.length?open({profile,stories:own}):onCreate()} style={[s.ring,{borderColor:own.length?green:'#34363b'}]}><Avatar profile={profile}/></Pressable><Pressable accessibilityLabel="Add story" onPress={onCreate} style={s.plus}><Ionicons name="add" size={17} color="#000"/></Pressable><Text style={s.label}>Your Story</Text></View>{liveHosts.map(host=>(
@@ -283,7 +370,7 @@ export default function StoryInboxRow({
     </Text>
   </View>
 ))}{otherGroups.map(g=><View key={g.profile.id} style={s.tile}><Pressable accessibilityLabel={`View ${displayName(g.profile)} story`} onPress={()=>open(g)} style={[s.ring,{borderColor:g.stories.some(x=>!seen.has(x.id))?green:'#555'}]}><Avatar profile={g.profile}/></Pressable><Text numberOfLines={1} style={s.label}>{displayName(g.profile)}</Text></View>)}{!!error&&<Pressable onPress={()=>void load()} style={s.retry}><Text style={s.label}>Stories unavailable · Retry</Text></Pressable>}</ScrollView>
- {current&&<Modal visible animationType="fade" statusBarTranslucent={false} navigationBarTranslucent={false} onRequestClose={history!==null?()=>setHistory(null):close}><KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":"height"} style={s.root}><StatusBar barStyle="light-content" backgroundColor="#000"/><View style={s.progress}>{playlist.map((x,i)=><View key={x.id} style={[s.segment,{backgroundColor:i<=index?'#fff':'#555'}]}/>)}</View><View style={s.header}><Avatar profile={viewerProfile} small/><View style={{flex:1}}><Text style={s.name}>{isOwn?'Your Story':viewerProfile?displayName(viewerProfile):'Story'}</Text><Text style={s.muted}>{Math.max(0,Math.floor((Date.now()-Date.parse(current.created_at))/60000))}m ago</Text></View><Pressable onPress={close} hitSlop={12}><Ionicons name="close" size={28} color="#fff"/></Pressable></View><View style={s.stage}>{media?.id===current.id&&!mediaError?(current.media_type==='video'?<Video key={current.id+':'+attempt} url={media.url} onEnd={next} onReady={ready} onError={failed} paused={historyBusy||history!==null||reactionBusy||replyPaused}/>:<Image key={current.id+':'+attempt} source={{uri:media.url}} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={ready} onError={failed}/>):!mediaError?<ActivityIndicator color={green}/>:null}<View style={s.taps}><Pressable accessibilityLabel="Previous story" style={{flex:1}} disabled={replyPaused} onPress={()=>index>0&&select(playlist[index-1].id)}/><Pressable accessibilityLabel="Next story" style={{flex:1}} disabled={replyPaused} onPress={next}/></View>{!!current.caption&&<LivexaMentionText kind="story" sourceId={current.id} text={current.caption} style={s.caption} onOpenProfile={id=>{close();onOpenProfile?.(id);}}/>}{!!mediaError&&<View style={{padding:16,backgroundColor:'#222',borderRadius:10}}><Text style={s.name}>{mediaError}</Text><Pressable onPress={retry} style={{padding:12}}><Text style={{color:green}}>Retry</Text></Pressable></View>}</View>{isOwn&&<View style={s.footer}><Pressable onPress={()=>void showHistory()} disabled={historyBusy} style={s.viewCount}><Ionicons name="eye-outline" size={22} color="#fff"/><Text style={s.name}>{count===null?'Views':`${count} views`}</Text></Pressable><Pressable disabled={deleting} onPress={remove} style={s.viewCount}><Ionicons name="trash-outline" size={22} color="#fff"/><Text style={s.name}>Delete</Text></Pressable></View>}{!isOwn&&<View style={s.replyBar}>
+ {current&&<Modal visible animationType="fade" statusBarTranslucent={false} navigationBarTranslucent={false} onRequestClose={history!==null?()=>setHistory(null):close}><KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":"height"} style={s.root}><StatusBar barStyle="light-content" backgroundColor="#000"/><View style={s.progress}>{playlist.map((x,i)=><View key={x.id} style={[s.segment,{backgroundColor:i<=index?'#fff':'#555'}]}/>)}</View><View style={s.header}><Avatar profile={viewerProfile} small/><View style={{flex:1}}><Text style={s.name}>{isOwn?'Your Story':viewerProfile?displayName(viewerProfile):'Story'}</Text><Text style={s.muted}>{Math.max(0,Math.floor((Date.now()-Date.parse(current.created_at))/60000))}m ago</Text></View><Pressable onPress={close} hitSlop={12}><Ionicons name="close" size={28} color="#fff"/></Pressable></View><View style={s.stage}>{storyForeground&&media?.id===current.id&&!mediaError?(current.media_type==='video'?<Video key={current.id+':'+attempt} url={media.url} onEnd={next} onReady={ready} onError={failed} paused={!storyForeground||historyBusy||history!==null||reactionBusy||replyPaused}/>:<Image key={current.id+':'+attempt} source={{uri:media.url}} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={ready} onError={failed}/>):!mediaError?<ActivityIndicator color={green}/>:null}<View style={s.taps}><Pressable accessibilityLabel="Previous story" style={{flex:1}} disabled={replyPaused} onPress={()=>index>0&&select(playlist[index-1].id)}/><Pressable accessibilityLabel="Next story" style={{flex:1}} disabled={replyPaused} onPress={next}/></View>{!!current.caption&&<LivexaMentionText kind="story" sourceId={current.id} text={current.caption} style={s.caption} onOpenProfile={id=>{close();onOpenProfile?.(id);}}/>}{!!mediaError&&<View style={{padding:16,backgroundColor:'#222',borderRadius:10}}><Text style={s.name}>{mediaError}</Text><Pressable onPress={retry} style={{padding:12}}><Text style={{color:green}}>Retry</Text></Pressable></View>}</View>{isOwn&&<View style={s.footer}><Pressable onPress={()=>void showHistory()} disabled={historyBusy} style={s.viewCount}><Ionicons name="eye-outline" size={22} color="#fff"/><Text style={s.name}>{count===null?'Views':`${count} views`}</Text></Pressable><Pressable disabled={deleting} onPress={remove} style={s.viewCount}><Ionicons name="trash-outline" size={22} color="#fff"/><Text style={s.name}>Delete</Text></Pressable></View>}{!isOwn&&<View style={s.replyBar}>
    <View style={s.replyInputWrap}>
      <TextInput
        value={replyText}

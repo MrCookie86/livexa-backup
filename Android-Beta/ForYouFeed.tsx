@@ -1029,9 +1029,9 @@ type FeedPlayer = ReturnType<typeof useVideoPlayer>;
 function applyFeedBufferPolicy(player: FeedPlayer, playing: boolean) {
   if (Platform.OS !== 'android') return;
   player.bufferOptions = {
-    preferredForwardBufferDuration: playing ? 12 : 3,
+    preferredForwardBufferDuration: playing ? 8 : 2,
     minBufferForPlayback: 2,
-    maxBufferBytes: playing ? 16 * 1024 * 1024 : 4 * 1024 * 1024,
+    maxBufferBytes: playing ? 12 * 1024 * 1024 : 2 * 1024 * 1024,
     prioritizeTimeOverSizeThreshold: false,
   };
 }
@@ -1087,7 +1087,7 @@ function useSmartFeedPlayers(items: FeedItem[], index: number, enabled: boolean)
   const key = current && next ? JSON.stringify([index, current, next]) : '';
   useEffect(() => {
     if (!key) return;
-    const timer = setTimeout(() => setPreloadKey(key), 450);
+    const timer = setTimeout(() => setPreloadKey(key), 800);
     return () => clearTimeout(timer);
   }, [key]);
   const standby = key && preloadKey === key ? next : null;
