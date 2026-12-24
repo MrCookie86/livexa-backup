@@ -1,0 +1,2260 @@
+{
+    "arnold-the-warrior":  {
+                               "version":  1,
+                               "assets":  [
+                                              {
+                                                  "path":  "bulk-v1/assets/arnold-the-warrior-thumbnail.png",
+                                                  "bytes":  670689,
+                                                  "sha256":  "E9A3F76FA09D0D2891E93FE9BB24C695EC48976B52DF80775327BCC3FA2ECD45",
+                                                  "type":  "png"
+                                              },
+                                              {
+                                                  "path":  "bulk-v1/assets/arnold-the-warrior-audio.m4a",
+                                                  "bytes":  383381,
+                                                  "sha256":  "C4BDE48DC15D4305583E51E1CBEAA3FBEF52A2F06A9BA8BC42B1E37921BCE4CC",
+                                                  "type":  "m4a"
+                                              },
+                                              {
+                                                  "path":  "bulk-v1/assets/gifts-vap/arnold-the-warrior-ready.mp4",
+                                                  "bytes":  6608100,
+                                                  "sha256":  "CF709E33AFA8227459AB35D079F7CBA84187BA578ACA3EB3BBE937E426A91254",
+                                                  "type":  "mp4"
+                                              }
+                                          ]
+                           },
+    "astronaut":  {
+                      "version":  1,
+                      "assets":  [
+                                     {
+                                         "path":  "bulk-v1/assets/LiveSocial_Astronaut_Cosmic_Transparent.gif",
+                                         "bytes":  5535958,
+                                         "sha256":  "0B53E2170BAC4610A45AA49349463B28744F38E295FA52884DA25E7AE9B81BF8",
+                                         "type":  "gif"
+                                     },
+                                     {
+                                         "path":  "bulk-v1/assets/Astronaut-Cosmic-Audio.m4a",
+                                         "bytes":  170432,
+                                         "sha256":  "DAB5E10916E41673F87B2C39D951ED358C895114A1B76FA2ED7D145C951CF293",
+                                         "type":  "m4a"
+                                     },
+                                     {
+                                         "path":  "bulk-v1/assets/gifts-vap/astronaut.mp4",
+                                         "bytes":  1960778,
+                                         "sha256":  "39E43E57A3632C1D8F7219C71378EB43CE2EA8A37F27C71ACDD33933C6FCC91F",
+                                         "type":  "mp4"
+                                     }
+                                 ]
+                  },
+    "atlantis-dubai-romantic":  {
+                                    "version":  1,
+                                    "assets":  [
+                                                   {
+                                                       "path":  "bulk-v1/assets/LiveSocial_Atlantis_Dubai_Transparent.gif",
+                                                       "bytes":  6531894,
+                                                       "sha256":  "B7DF0CA769E0D59ED09907D258503F7B5141E33630AFB875C561B7A71F3F0C47",
+                                                       "type":  "gif"
+                                                   },
+                                                   {
+                                                       "path":  "bulk-v1/assets/Atlantis-Dubai-Audio.m4a",
+                                                       "bytes":  196045,
+                                                       "sha256":  "69711267A728015AA70AB188FF5D9B1B11F49C7A71FBB47A1C18B56DA9190BB4",
+                                                       "type":  "m4a"
+                                                   },
+                                                   {
+                                                       "path":  "bulk-v1/assets/gifts-vap/atlantis-dubai-romantic.mp4",
+                                                       "bytes":  2866445,
+                                                       "sha256":  "BA6800C763DEBF0195BCCCAAB82A0829633C8CBF7A11E087CA8CD34F28F3CE79",
+                                                       "type":  "mp4"
+                                                   }
+                                               ]
+                                },
+    "basic-baby-fox":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/LiveSocial_Popular_Baby_Fox.gif",
+                                              "bytes":  2259801,
+                                              "sha256":  "7E87AA29F560776CC865F229232D4F1ACB57A654BC5DBEADA9575EB43E0B965A",
+                                              "type":  "gif"
+                                          }
+                                      ]
+                       },
+    "basic-baby-panda":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/LiveSocial_Popular_Baby_Panda.gif",
+                                                "bytes":  2055695,
+                                                "sha256":  "8E9B872812106F377479E4A0332B6DBE9ED92B3AD366CCA1907A0011819BD3D6",
+                                                "type":  "gif"
+                                            }
+                                        ]
+                         },
+    "basic-birthday-cupcake":  {
+                                   "version":  1,
+                                   "assets":  [
+                                                  {
+                                                      "path":  "bulk-v1/assets/LiveSocial_Popular_Birthday_Cupcake.gif",
+                                                      "bytes":  1952533,
+                                                      "sha256":  "FC8816FB18271C90C22F72996E177AE6A583A9F0817A725CA600BE7D382EF51C",
+                                                      "type":  "gif"
+                                                  }
+                                              ]
+                               },
+    "basic-bunny-heart":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/LiveSocial_Popular_Bunny_Heart_Premium.gif",
+                                                 "bytes":  963864,
+                                                 "sha256":  "372897E560D14CBA43DBB87F667FFF0366E05AAC9F6FD1BE97906A7B5ED7270C",
+                                                 "type":  "gif"
+                                             }
+                                         ]
+                          },
+    "basic-butterfly":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/LiveSocial_Popular_Butterfly.gif",
+                                               "bytes":  1915747,
+                                               "sha256":  "AC45214770E6DE678C8F2415F8A8ED8633638AA8D2653DBAE3303E1CCE6A6FA5",
+                                               "type":  "gif"
+                                           }
+                                       ]
+                        },
+    "basic-cheers":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/LiveSocial_Popular_Cheers_Premium.gif",
+                                            "bytes":  1292106,
+                                            "sha256":  "A1249398206909E1102402BB42912E9F8AECF219588F53FD981BDD4B491FDF21",
+                                            "type":  "gif"
+                                        }
+                                    ]
+                     },
+    "basic-corgi":  {
+                        "version":  1,
+                        "assets":  [
+                                       {
+                                           "path":  "bulk-v1/assets/LiveSocial_Popular_Corgi_Premium.gif",
+                                           "bytes":  1351027,
+                                           "sha256":  "6A692622A19BF287E68ABB01424C660BF60FD7B2107B03E01D0EC05C80263717",
+                                           "type":  "gif"
+                                       }
+                                   ]
+                    },
+    "basic-cute-kitten":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/LiveSocial_Popular_Cute_Kitten_Premium.gif",
+                                                 "bytes":  1267915,
+                                                 "sha256":  "1E167B0BA39B6B9F9C166230AFD2DE2E786A0412F0DBC773B3EAB15C5E8DCDBE",
+                                                 "type":  "gif"
+                                             }
+                                         ]
+                          },
+    "basic-finger-heart":  {
+                               "version":  1,
+                               "assets":  [
+                                              {
+                                                  "path":  "bulk-v1/assets/LiveSocial_Popular_Finger_Heart_Premium.gif",
+                                                  "bytes":  832406,
+                                                  "sha256":  "A3C1B38140883A91FC53E1D2E5D9F00009F9A81F32EC02505E471010DBA28873",
+                                                  "type":  "gif"
+                                              }
+                                          ]
+                           },
+    "basic-happy-duck":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/LiveSocial_Popular_Happy_Duck.gif",
+                                                "bytes":  2008257,
+                                                "sha256":  "1CD34E1C8D6BBADE0ECA7692AB88462B3533A629B2631E939590E46B48ED4DDD",
+                                                "type":  "gif"
+                                            }
+                                        ]
+                         },
+    "basic-heart-balloons":  {
+                                 "version":  1,
+                                 "assets":  [
+                                                {
+                                                    "path":  "bulk-v1/assets/LiveSocial_Popular_Heart_Balloons_Premium.gif",
+                                                    "bytes":  1332285,
+                                                    "sha256":  "830E111996A6741E2249A8C59D3B21A051AE3DBE62568978802B2B8738BDF1EF",
+                                                    "type":  "gif"
+                                                }
+                                            ]
+                             },
+    "basic-ice-cream":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/LiveSocial_Popular_Ice_Cream.gif",
+                                               "bytes":  1583200,
+                                               "sha256":  "56E092C2123960F16089731FCA215D1D6CFE7ECA6BEE87DC95AF60790A7A8D34",
+                                               "type":  "gif"
+                                           }
+                                       ]
+                        },
+    "basic-mini-fireworks":  {
+                                 "version":  1,
+                                 "assets":  [
+                                                {
+                                                    "path":  "bulk-v1/assets/LiveSocial_Popular_Mini_Fireworks_Premium.gif",
+                                                    "bytes":  1817035,
+                                                    "sha256":  "03B44D33B355B58EA6C98F9CFBA098E59CC5128A2425B623EEF413F863B5DF84",
+                                                    "type":  "gif"
+                                                }
+                                            ]
+                             },
+    "basic-pink-heart":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/LiveSocial_Popular_Pink_Heart_Premium.gif",
+                                                "bytes":  1355810,
+                                                "sha256":  "AEAA96EFC6E34CA3EEB1DD5AB3B5F700BA0EFB12DA400504DB61F76C3F0939E0",
+                                                "type":  "gif"
+                                            }
+                                        ]
+                         },
+    "basic-rainbow":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/LiveSocial_Popular_Rainbow.gif",
+                                             "bytes":  1573085,
+                                             "sha256":  "0BD651ECB056EE776369407751569764756A0B06448656982FCC097D06487E17",
+                                             "type":  "gif"
+                                         }
+                                     ]
+                      },
+    "basic-rose-premium":  {
+                               "version":  1,
+                               "assets":  [
+                                              {
+                                                  "path":  "bulk-v1/assets/LiveSocial_Popular_Rose_Premium.gif",
+                                                  "bytes":  1215903,
+                                                  "sha256":  "5BAC69D684DDBAB3F8896639FAD7B025939E5140E6DD2A29F30B0ABCA1C8E166",
+                                                  "type":  "gif"
+                                              }
+                                          ]
+                           },
+    "basic-standard-crystal-butterfly":  {
+                                             "version":  1,
+                                             "assets":  [
+                                                            {
+                                                                "path":  "bulk-v1/assets/LiveSocial_Standard_Crystal_Butterfly.gif",
+                                                                "bytes":  751570,
+                                                                "sha256":  "F8E1563F4BB8B12E9A9C9052A0DA6F75A05822DC6678292304B2ECDF2873D3EC",
+                                                                "type":  "gif"
+                                                            }
+                                                        ]
+                                         },
+    "basic-standard-crystal-perfume":  {
+                                           "version":  1,
+                                           "assets":  [
+                                                          {
+                                                              "path":  "bulk-v1/assets/LiveSocial_Standard_Crystal_Perfume.gif",
+                                                              "bytes":  620045,
+                                                              "sha256":  "F48AF1788FED20D4453BD1F98E5B29B888768832365A8A2D7A2C6934B78D7EDD",
+                                                              "type":  "gif"
+                                                          }
+                                                      ]
+                                       },
+    "basic-standard-diamond-microphone":  {
+                                              "version":  1,
+                                              "assets":  [
+                                                             {
+                                                                 "path":  "bulk-v1/assets/LiveSocial_Standard_Diamond_Microphone.gif",
+                                                                 "bytes":  499012,
+                                                                 "sha256":  "53FFA000967029E836968B78987D9D292BCCC4B7ED8600CD595445F3B0C148E3",
+                                                                 "type":  "gif"
+                                                             }
+                                                         ]
+                                          },
+    "basic-standard-golden-teddy":  {
+                                        "version":  1,
+                                        "assets":  [
+                                                       {
+                                                           "path":  "bulk-v1/assets/LiveSocial_Standard_Golden_Teddy.gif",
+                                                           "bytes":  804209,
+                                                           "sha256":  "AA443262DA594F68D7C90C18844428D880ECF546801381E1675D7568AC5DDE80",
+                                                           "type":  "gif"
+                                                       }
+                                                   ]
+                                    },
+    "basic-standard-heart-potion":  {
+                                        "version":  1,
+                                        "assets":  [
+                                                       {
+                                                           "path":  "bulk-v1/assets/LiveSocial_Standard_Heart_Potion.gif",
+                                                           "bytes":  691964,
+                                                           "sha256":  "1818C0C3F0045B2A365EC7F095B2F204B570A1FB786BF31EF5E8C99C88DEF3E9",
+                                                           "type":  "gif"
+                                                       }
+                                                   ]
+                                    },
+    "basic-standard-macaron-tower":  {
+                                         "version":  1,
+                                         "assets":  [
+                                                        {
+                                                            "path":  "bulk-v1/assets/LiveSocial_Standard_Macaron_Tower.gif",
+                                                            "bytes":  761319,
+                                                            "sha256":  "052787EF2F0343BB5A776E837C1326E181C5CA2BF6B91D05FAB78CFF803FE51F",
+                                                            "type":  "gif"
+                                                        }
+                                                    ]
+                                     },
+    "basic-standard-royal-cupcake":  {
+                                         "version":  1,
+                                         "assets":  [
+                                                        {
+                                                            "path":  "bulk-v1/assets/LiveSocial_Standard_Royal_Cupcake.gif",
+                                                            "bytes":  599499,
+                                                            "sha256":  "3135ED9D328ABDB63A149FCCDA5CA0CB6D4315B6E7BC36AFBE8271DE450EA787",
+                                                            "type":  "gif"
+                                                        }
+                                                    ]
+                                     },
+    "basic-standard-royal-headphones":  {
+                                            "version":  1,
+                                            "assets":  [
+                                                           {
+                                                               "path":  "bulk-v1/assets/LiveSocial_Standard_Royal_Headphones.gif",
+                                                               "bytes":  741986,
+                                                               "sha256":  "29B7A52D59CEAE31273B7C2FBEAA954F0AA0BD41F4AF51A48FFF5E6EB91FEF18",
+                                                               "type":  "gif"
+                                                           }
+                                                       ]
+                                        },
+    "basic-standard-royal-roses":  {
+                                       "version":  1,
+                                       "assets":  [
+                                                      {
+                                                          "path":  "bulk-v1/assets/LiveSocial_Standard_Royal_Roses.gif",
+                                                          "bytes":  782624,
+                                                          "sha256":  "24C5B3AA256BB99DC7691455DCDE80B5A2881C4F51454375215C7655D3EDBF52",
+                                                          "type":  "gif"
+                                                      }
+                                                  ]
+                                   },
+    "basic-standard-ruby-lantern":  {
+                                        "version":  1,
+                                        "assets":  [
+                                                       {
+                                                           "path":  "bulk-v1/assets/LiveSocial_Standard_Ruby_Lantern.gif",
+                                                           "bytes":  445586,
+                                                           "sha256":  "5EBC4DF11F3567AFEA8E5DE9E96B321AE5A1D62D2AB46ACA6E09393C545CD8FB",
+                                                           "type":  "gif"
+                                                       }
+                                                   ]
+                                    },
+    "basic-standard-ruby-treasure":  {
+                                         "version":  1,
+                                         "assets":  [
+                                                        {
+                                                            "path":  "bulk-v1/assets/LiveSocial_Standard_Ruby_Treasure.gif",
+                                                            "bytes":  953447,
+                                                            "sha256":  "BE6833FA4811C5D17655228182FF986CF4FA12E8CE9A114BDE25C53CA426542F",
+                                                            "type":  "gif"
+                                                        }
+                                                    ]
+                                     },
+    "basic-standard-swan-love":  {
+                                     "version":  1,
+                                     "assets":  [
+                                                    {
+                                                        "path":  "bulk-v1/assets/LiveSocial_Standard_Swan_Love.gif",
+                                                        "bytes":  622684,
+                                                        "sha256":  "98F1EC7BBCC58064ED3D39840BE7A5091F15B3376CC28E21181729D39483E9A6",
+                                                        "type":  "gif"
+                                                    }
+                                                ]
+                                 },
+    "basic-sunshine":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/LiveSocial_Popular_Sunshine.gif",
+                                              "bytes":  1689996,
+                                              "sha256":  "9475EB19EE390DB095FE14AFF7E69A6AC79F2202793D574330164A103A7920FC",
+                                              "type":  "gif"
+                                          }
+                                      ]
+                       },
+    "basic-surprise-box":  {
+                               "version":  1,
+                               "assets":  [
+                                              {
+                                                  "path":  "bulk-v1/assets/LiveSocial_Popular_Surprise_Box.gif",
+                                                  "bytes":  2207010,
+                                                  "sha256":  "3C368AAEE16BCB3CFF592F5763FBE17A200892CDA8FD894DC2A570D6AC108D63",
+                                                  "type":  "gif"
+                                              }
+                                          ]
+                           },
+    "basic-sweet-donut":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/LiveSocial_Popular_Sweet_Donut.gif",
+                                                 "bytes":  2068236,
+                                                 "sha256":  "51D23BFC4B45F7D177374C06ACD91AE2B0C6DC9F22993256865F9320A84053FF",
+                                                 "type":  "gif"
+                                             }
+                                         ]
+                          },
+    "basic-teddy-heart":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/LiveSocial_Popular_Teddy_Heart_Premium.gif",
+                                                 "bytes":  1686786,
+                                                 "sha256":  "95C7E104794E622F27B16E7B02BA47339F7F2454458F83C64475CBB5F014B843",
+                                                 "type":  "gif"
+                                             }
+                                         ]
+                          },
+    "bullet-train":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/LiveSocial_Bullet_Train_Transparent.gif",
+                                            "bytes":  6748048,
+                                            "sha256":  "825805981E12C10A5FCD12F240B81663798FBB7ED583223C024B3AD344525330",
+                                            "type":  "gif"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/Bullet-Train-Audio.m4a",
+                                            "bytes":  194305,
+                                            "sha256":  "151C9181B0EFF3838DFD597399030C7811B4D5958CE573C3E5A8F965CD4D67C6",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/bullet-train.mp4",
+                                            "bytes":  3364770,
+                                            "sha256":  "8E6786F27C02CC6A1E261896E0305191D578A3A4C34818471ECCC88CAF9FEC7C",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "burj-khalifa":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/burj-khalifa-gift-test.gif",
+                                            "bytes":  1989785,
+                                            "sha256":  "7E6B32284812DCFA6A10A2008832392A90C315FEA9C00516D727C76827EBB7CF",
+                                            "type":  "gif"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/burj-khalifa.mp4",
+                                            "bytes":  1029246,
+                                            "sha256":  "0775219D9024B6F0A40EC6DF30BABB8B2D8D43777676AB16E37ADD661051DA4F",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "burj-khalifa-water-fireworks":  {
+                                         "version":  1,
+                                         "assets":  [
+                                                        {
+                                                            "path":  "bulk-v1/assets/LiveSocial_Tower_Cars_Transparent.gif",
+                                                            "bytes":  5602220,
+                                                            "sha256":  "3E780BB2F14BD88C0110D011D666CD2134A974617B5AB250270EB0578F53EE00",
+                                                            "type":  "gif"
+                                                        },
+                                                        {
+                                                            "path":  "bulk-v1/assets/BurjKhalifa-Audio.m4a",
+                                                            "bytes":  192852,
+                                                            "sha256":  "161820BFC34C9622DF7CD3652D8434D0C60B06485AD853C25EE3F286FBEAFEB4",
+                                                            "type":  "m4a"
+                                                        },
+                                                        {
+                                                            "path":  "bulk-v1/assets/gifts-vap/burj-khalifa-water-fireworks.mp4",
+                                                            "bytes":  2372115,
+                                                            "sha256":  "1B676522C3B5F3A16DCF54EFF5395CB474C5A1BCE967C34F5E00B586CA35AF6E",
+                                                            "type":  "mp4"
+                                                        }
+                                                    ]
+                                     },
+    "coral-fish":  {
+                       "version":  1,
+                       "assets":  [
+                                      {
+                                          "path":  "bulk-v1/assets/coral-fish-thumbnail.png",
+                                          "bytes":  619010,
+                                          "sha256":  "A69A8E5DEE7623036BBF9C63159983DFF687E89C4459A918294C92DF31C7EE96",
+                                          "type":  "png"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/coral-fish-audio.m4a",
+                                          "bytes":  123491,
+                                          "sha256":  "BCDCAF37C37C842BB65F573BFC0623B525AE42E5E8641A0E8660BEC621C084CC",
+                                          "type":  "m4a"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/gifts-vap/coral-fish-ready.mp4",
+                                          "bytes":  1211054,
+                                          "sha256":  "20B3CC57635B157B27CC79DAD58A31AE5A02CE8B1C8014E677E00EC07BBFF9F0",
+                                          "type":  "mp4"
+                                      }
+                                  ]
+                   },
+    "dubai-desert-safari":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/LiveSocial-Dubai-Desert-Safari.gif",
+                                                   "bytes":  7729563,
+                                                   "sha256":  "D17D80732EDCABC31043DE87EA808FF16EAF883CE7C2BE818025405B34773665",
+                                                   "type":  "gif"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/desert-safari-audio.m4a",
+                                                   "bytes":  197381,
+                                                   "sha256":  "23BE2194CEE3E1540924A5D1180DC3A7D65BCED284B611F9404101C094834790",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/dubai-desert-safari.mp4",
+                                                   "bytes":  3364179,
+                                                   "sha256":  "7730A8E298318D4EB6DC478B37DA377CF07ACABBD945DC27821625B157E62156",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "eagle":  {
+                  "version":  1,
+                  "assets":  [
+                                 {
+                                     "path":  "bulk-v1/assets/LiveSocial_Eagle_Transparent.gif",
+                                     "bytes":  4719214,
+                                     "sha256":  "1E752C5D9900D0BE0C9CF12C2FC32A2A0E67EE4D6D5DC73314B40003DB5089A5",
+                                     "type":  "gif"
+                                 },
+                                 {
+                                     "path":  "bulk-v1/assets/Eagle-Audio.m4a",
+                                     "bytes":  197453,
+                                     "sha256":  "56C0FD6310C5E16AEA09E2B9676C79615EA50B65921CF864BD74475ACC7580F0",
+                                     "type":  "m4a"
+                                 },
+                                 {
+                                     "path":  "bulk-v1/assets/gifts-vap/eagle.mp4",
+                                     "bytes":  1596735,
+                                     "sha256":  "B93B736F302AC5BA4A0728EFCE1588C7F99CC9C5E06139C5D1A8383E65F9FA2D",
+                                     "type":  "mp4"
+                                 }
+                             ]
+              },
+    "exclusive-astronaut-rocket":  {
+                                       "version":  1,
+                                       "assets":  [
+                                                      {
+                                                          "path":  "bulk-v1/assets/LiveSocial_Astronaut_Rocket_Transparent.gif",
+                                                          "bytes":  3486529,
+                                                          "sha256":  "E69A0624D4A7A48BFCACD03850220FB353A83241630985B0DFB120D6ACBF39E7",
+                                                          "type":  "gif"
+                                                      },
+                                                      {
+                                                          "path":  "bulk-v1/assets/AstronautRocket-Audio.m4a",
+                                                          "bytes":  197162,
+                                                          "sha256":  "D3537410619B276344BCFEA783E0D5FD3F7C0698F59889BEBE1BD17C91EF3FD5",
+                                                          "type":  "m4a"
+                                                      },
+                                                      {
+                                                          "path":  "bulk-v1/assets/gifts-vap/exclusive-astronaut-rocket.mp4",
+                                                          "bytes":  1718808,
+                                                          "sha256":  "12CB1E2F1887513420152971761581D6CDFDF6EE0F1A20D61A62CA811C348B70",
+                                                          "type":  "mp4"
+                                                      }
+                                                  ]
+                                   },
+    "exclusive-cheetah":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/LiveSocial_Cheetah_SinglePlay_Test.gif",
+                                                 "bytes":  7151830,
+                                                 "sha256":  "E74ADB8716AAB26608510A1E843FD7A12D532C765B6E1BE1A2B821C67C986767",
+                                                 "type":  "gif"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/cheetah-v2-audio.m4a",
+                                                 "bytes":  196676,
+                                                 "sha256":  "02CD2A3F7F1FA34F69CB090FDD86B879B1C6A60B151AB3F578CB146CFFBA2CC2",
+                                                 "type":  "m4a"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/gifts-vap/cheetah-v2-ready.mp4",
+                                                 "bytes":  1714688,
+                                                 "sha256":  "C77073BCB837E637D701CE74B7AD7A86E31393A514C474A0BF3A301E9BF548BA",
+                                                 "type":  "mp4"
+                                             }
+                                         ]
+                          },
+    "exclusive-dolphin":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/LiveSocial_Dolphin_Transparent.gif",
+                                                 "bytes":  2675656,
+                                                 "sha256":  "A19E93CAD5D6B5956F2D7D0AD79B1AAD8E0165C91C975921577A5A3E7F518073",
+                                                 "type":  "gif"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/gifts-vap/cosmic-whale-ready.mp4",
+                                                 "bytes":  1050318,
+                                                 "sha256":  "5C9AA750350751CEE16A7A91B1401305E726DCDE65A64D8047F5C93C352FF99B",
+                                                 "type":  "mp4"
+                                             }
+                                         ]
+                          },
+    "exclusive-dragon":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/LiveSocial_Dragon_Transparent.gif",
+                                                "bytes":  7630903,
+                                                "sha256":  "9EC5B3C2504E8F6C602BB1540FE8D833B527C0A4603FB6D7A64784E45BE8F2F8",
+                                                "type":  "gif"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/fire-dragon-audio.m4a",
+                                                "bytes":  221816,
+                                                "sha256":  "FB124D1E3E8B290EDE70BA14FA33CF2E999AE419867CE5053A102A6957274658",
+                                                "type":  "m4a"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/gifts-vap/fire-dragon-ready.mp4",
+                                                "bytes":  4173776,
+                                                "sha256":  "46C9B3F39310F5CFC4E734FB09DF1253C4FAD2C7FFB638EA9447F6E3166E7C52",
+                                                "type":  "mp4"
+                                            }
+                                        ]
+                         },
+    "exclusive-falcon":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/LiveSocial_Falcon_Transparent.gif",
+                                                "bytes":  4000724,
+                                                "sha256":  "EDD835F945688D7226294637A090068622574E80C04D48E741F17417CC425D43",
+                                                "type":  "gif"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/gifts-vap/thunder-eagle-ready.mp4",
+                                                "bytes":  2706446,
+                                                "sha256":  "45075961B712C0F69D643918254887EC2C50D741483AE48ACF176587DE9206C4",
+                                                "type":  "mp4"
+                                            }
+                                        ]
+                         },
+    "exclusive-kitten-leopard":  {
+                                     "version":  1,
+                                     "assets":  [
+                                                    {
+                                                        "path":  "bulk-v1/assets/LiveSocial_Kitten_Leopard_Transparent.gif",
+                                                        "bytes":  6275252,
+                                                        "sha256":  "BFF14778CDBE0F509D348456C4F8A6893EEC485A5CABC0A689CE0905B8AEBE7E",
+                                                        "type":  "gif"
+                                                    },
+                                                    {
+                                                        "path":  "bulk-v1/assets/KittenLeopard-Audio.m4a",
+                                                        "bytes":  198678,
+                                                        "sha256":  "8C65527AA2EA5852C6A3E26ECCBF50C70B9B740C143C646440ABEAF4A44792D2",
+                                                        "type":  "m4a"
+                                                    },
+                                                    {
+                                                        "path":  "bulk-v1/assets/gifts-vap/exclusive-kitten-leopard.mp4",
+                                                        "bytes":  2796499,
+                                                        "sha256":  "173B6F00A2274FF8E7805EAF907D05ADEE573D8832182D9144B4300A72B2B526",
+                                                        "type":  "mp4"
+                                                    }
+                                                ]
+                                 },
+    "exclusive-luxury-jets":  {
+                                  "version":  1,
+                                  "assets":  [
+                                                 {
+                                                     "path":  "bulk-v1/assets/LiveSocial_Luxury_Jets_Transparent.gif",
+                                                     "bytes":  3940271,
+                                                     "sha256":  "9D8AB717D4E3AAA758C23774BFE58DE292192693BF2501AC372890B477F6E425",
+                                                     "type":  "gif"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/sky-airshow-audio.m4a",
+                                                     "bytes":  192907,
+                                                     "sha256":  "F225D2F24AE2438D0404C37197FD13C4F30695A31CDEC868FFF61D471E71EBAE",
+                                                     "type":  "m4a"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/gifts-vap/sky-airshow-ready.mp4",
+                                                     "bytes":  1796715,
+                                                     "sha256":  "6395C4CBB4C5ECDA4786DD568B82C6A75B15017381E7586A865CE5A243145B43",
+                                                     "type":  "mp4"
+                                                 }
+                                             ]
+                              },
+    "exclusive-royal-kitten":  {
+                                   "version":  1,
+                                   "assets":  [
+                                                  {
+                                                      "path":  "bulk-v1/assets/LiveSocial_Royal_Kitten_Transparent.gif",
+                                                      "bytes":  5103474,
+                                                      "sha256":  "BE6AC13F17BE702E7D656C34C36FEA0AE2E9F766E338175ADAD9082A72F19792",
+                                                      "type":  "gif"
+                                                  },
+                                                  {
+                                                      "path":  "bulk-v1/assets/RoyalKitten-Audio.m4a",
+                                                      "bytes":  198071,
+                                                      "sha256":  "3FCCF9726C124203C70C7F90D2BB68C0FE778F0E830AFE6F30403D6A50456E0D",
+                                                      "type":  "m4a"
+                                                  },
+                                                  {
+                                                      "path":  "bulk-v1/assets/gifts-vap/exclusive-royal-kitten.mp4",
+                                                      "bytes":  2138538,
+                                                      "sha256":  "19AA5F0B82DFC928FF4D5B9E0F401F806BF9D1DEDC4227CF5019E48B7A5A2932",
+                                                      "type":  "mp4"
+                                                  }
+                                              ]
+                               },
+    "exclusive-sky-whale":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/LiveSocial_Sky_Whale_Transparent.gif",
+                                                   "bytes":  6792275,
+                                                   "sha256":  "38A83EF8DC85007D5C2D6B6A858585BD4563077E6929DFB5BC2E0A5009579386",
+                                                   "type":  "gif"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/SkyWhale-Audio.m4a",
+                                                   "bytes":  199710,
+                                                   "sha256":  "D7A60F8137AB3F1D5D933D3681151B7A226E4F66B9C3B8A0C19BE73668AB5BC3",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/exclusive-sky-whale.mp4",
+                                                   "bytes":  2993134,
+                                                   "sha256":  "B8BED894275EB6C6FEA802BCF2F8C8E099071D0E399C336B52BBFF4F65985D26",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "exclusive-space-shuttle":  {
+                                    "version":  1,
+                                    "assets":  [
+                                                   {
+                                                       "path":  "bulk-v1/assets/LiveSocial_Space_Shuttle_Transparent.gif",
+                                                       "bytes":  5884990,
+                                                       "sha256":  "7ED56C5A8C6598B7D27CBB25398D31070AA97FCC5D8173369EEC456AEB1B2367",
+                                                       "type":  "gif"
+                                                   },
+                                                   {
+                                                       "path":  "bulk-v1/assets/SpaceShuttle-Audio.m4a",
+                                                       "bytes":  195781,
+                                                       "sha256":  "B43B33957C21E5B6AE565C731AB3D56097DA945C0B79D7CF701F6ABA183EE177",
+                                                       "type":  "m4a"
+                                                   },
+                                                   {
+                                                       "path":  "bulk-v1/assets/gifts-vap/exclusive-space-shuttle.mp4",
+                                                       "bytes":  2371450,
+                                                       "sha256":  "9D4C9B5F1B7BF6BCA074B421E3CAD03985732EE7FDCD198906FCFF712DB6ECBD",
+                                                       "type":  "mp4"
+                                                   }
+                                               ]
+                                },
+    "exclusive-superbike":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/LiveSocial_Superbike_Transparent.gif",
+                                                   "bytes":  7292822,
+                                                   "sha256":  "65EBD467AF37BFA5206AF2B21C69599095BBABA045E85094FEF28CC16370E406",
+                                                   "type":  "gif"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/Superbike-Audio.m4a",
+                                                   "bytes":  197733,
+                                                   "sha256":  "278E4C6A7536DDE58D6B2E62E94B57A6AAAE1F2807FAC03F863BC202EF48F21C",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/exclusive-superbike.mp4",
+                                                   "bytes":  2566090,
+                                                   "sha256":  "6F9DF5DF72DF78FEC3597178FD1DECAF4B50C1A43238BAD8BBD1AE5D8750C7A9",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "fire-phoenix":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/fire-phoenix-thumbnail.png",
+                                            "bytes":  540469,
+                                            "sha256":  "454888344645236269CD1C0822BBF81710AC67869EB62BF57DA102F9BCACA729",
+                                            "type":  "png"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/fire-phoenix-audio.m4a",
+                                            "bytes":  233773,
+                                            "sha256":  "58A111EAFCEFFAD8C7EA2458396908289429E5C59870C2351F441D59592DEB14",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/fire-phoenix-ready.mp4",
+                                            "bytes":  4057741,
+                                            "sha256":  "788BA79B27337137F40CA7369D9D22B4308E72E3BD71DFAD17A990721171F195",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "futuristic-whale":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/futuristic-whale-thumbnail.png",
+                                                "bytes":  559596,
+                                                "sha256":  "552AD0C0B9ED988508BE7ABDB2F6061EFB95DF1DEF8B93203ADE0CB055D92981",
+                                                "type":  "png"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/futuristic-whale-audio.m4a",
+                                                "bytes":  186662,
+                                                "sha256":  "8B34FADB2FA56FDAD50AA7EEE1C818EF6F3C39825CDF31FAC9D7C164E2507C87",
+                                                "type":  "m4a"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/gifts-vap/futuristic-whale-ready.mp4",
+                                                "bytes":  3078270,
+                                                "sha256":  "2AF46018D0131EA84DBB6F27D2F088E00FE9C20C0D86F1B2831F8501452DE6AE",
+                                                "type":  "mp4"
+                                            }
+                                        ]
+                         },
+    "golden-dust":  {
+                        "version":  1,
+                        "assets":  [
+                                       {
+                                           "path":  "bulk-v1/assets/golden-dust-thumbnail.png",
+                                           "bytes":  97085,
+                                           "sha256":  "58F1F77D30B74A9AAFD2176F5706CFB227C4FAD4F0A5D08A7CA0D69A08D51CB7",
+                                           "type":  "png"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/golden-dust-audio.m4a",
+                                           "bytes":  102047,
+                                           "sha256":  "58318545E0AF7EB0DAC283A75BD0DD1A6951F5A7376D827B4D9D40E515082A73",
+                                           "type":  "m4a"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/gifts-vap/golden-dust-ready.mp4",
+                                           "bytes":  788328,
+                                           "sha256":  "B7759925521F6649C504C66484E896F2769615877ECC444948291AF88EC4E40A",
+                                           "type":  "mp4"
+                                       }
+                                   ]
+                    },
+    "golden-phoenix-scepter":  {
+                                   "version":  1,
+                                   "assets":  [
+                                                  {
+                                                      "path":  "bulk-v1/assets/golden-phoenix-scepter-thumbnail.png",
+                                                      "bytes":  383345,
+                                                      "sha256":  "C0152F2C5DFF534377A74944EAA4C239A98E02ACB61664A8807E1FE1FBB41595",
+                                                      "type":  "png"
+                                                  },
+                                                  {
+                                                      "path":  "bulk-v1/assets/golden-phoenix-scepter-audio.m4a",
+                                                      "bytes":  266241,
+                                                      "sha256":  "2965C216C4817369C2BDC3673219B70857687C74C2B4F7141BA284FD05E6D64E",
+                                                      "type":  "m4a"
+                                                  },
+                                                  {
+                                                      "path":  "bulk-v1/assets/gifts-vap/golden-phoenix-scepter-ready.mp4",
+                                                      "bytes":  4073221,
+                                                      "sha256":  "10B438BE5BBFDD182B8F4126643F09FE00FEBEDCDE9AE28EE4A2332F0EF93460",
+                                                      "type":  "mp4"
+                                                  }
+                                              ]
+                               },
+    "guard-of-snow-princess":  {
+                                   "version":  1,
+                                   "assets":  [
+                                                  {
+                                                      "path":  "bulk-v1/assets/guard-of-snow-princess-thumbnail.png",
+                                                      "bytes":  644654,
+                                                      "sha256":  "30FDD95B3657F65FA17C46C97E6FDBA0CEE41085BDB329FDE70DB64DA0BDA62C",
+                                                      "type":  "png"
+                                                  },
+                                                  {
+                                                      "path":  "bulk-v1/assets/guard-of-snow-princess-audio.m4a",
+                                                      "bytes":  406295,
+                                                      "sha256":  "42E4BC703400C6009B088D16B5E5AE9187BC2D1445BAA5406C768B3DAA6019CA",
+                                                      "type":  "m4a"
+                                                  },
+                                                  {
+                                                      "path":  "bulk-v1/assets/gifts-vap/guard-of-snow-princess-ready.mp4",
+                                                      "bytes":  6613586,
+                                                      "sha256":  "0CDB248AB99DAD5CD1B86363CB200F2CFD3C3A310CE3B03F081D43E5CBDDBE8D",
+                                                      "type":  "mp4"
+                                                  }
+                                              ]
+                               },
+    "happy-corgi":  {
+                        "version":  1,
+                        "assets":  [
+                                       {
+                                           "path":  "bulk-v1/assets/happy-corgi-thumbnail.png",
+                                           "bytes":  78811,
+                                           "sha256":  "409F73BDE2FF849CCCF4E94D2D1AB3E2CC1B5ACAC8EB6D55A7A93A2464B36B4C",
+                                           "type":  "png"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/gifts-vap/happy-corgi-ready.mp4",
+                                           "bytes":  677082,
+                                           "sha256":  "AD09CF2A9A76733B656A560F9C2E0C6E2A829A376C311D39BC3A2ED23806129B",
+                                           "type":  "mp4"
+                                       }
+                                   ]
+                    },
+    "jet-dubai-green-spill":  {
+                                  "version":  1,
+                                  "assets":  [
+                                                 {
+                                                     "path":  "bulk-v1/assets/LiveSocial_Private_Jet_Transparent.gif",
+                                                     "bytes":  4075848,
+                                                     "sha256":  "BF6F896FBBF29E8AAD83BFA78804B29D5FD7175FBB757DFD43B0BF433460C1E1",
+                                                     "type":  "gif"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/gifts-vap/royal-pink-jet-ready.mp4",
+                                                     "bytes":  3056049,
+                                                     "sha256":  "CCAB355988810AAFE25AF545A07F873A40AFFAE5B5B5C88CF8C011F8027B5CBB",
+                                                     "type":  "mp4"
+                                                 }
+                                             ]
+                              },
+    "legend-black-tiger":  {
+                               "version":  1,
+                               "assets":  [
+                                              {
+                                                  "path":  "bulk-v1/assets/LiveSocial_Black_Tiger_Transparent.gif",
+                                                  "bytes":  3470273,
+                                                  "sha256":  "3100D843B8CAF3F8A54DBDAAAEC9C15A42822261670DA4EE3B6B98DD7F28B701",
+                                                  "type":  "gif"
+                                              },
+                                              {
+                                                  "path":  "bulk-v1/assets/BlackTiger-Audio.m4a",
+                                                  "bytes":  200129,
+                                                  "sha256":  "EDCF0F5199FCA2C1C4C88396A7A42C0144A70A608C38007E949386337C9324D7",
+                                                  "type":  "m4a"
+                                              },
+                                              {
+                                                  "path":  "bulk-v1/assets/gifts-vap/legend-black-tiger.mp4",
+                                                  "bytes":  1877277,
+                                                  "sha256":  "0CBECFCF82EF208C7C643B6D880EC60D42CD6A5AAA355009A3AA56E5C1833806",
+                                                  "type":  "mp4"
+                                              }
+                                          ]
+                           },
+    "legend-cosmic-kingdom":  {
+                                  "version":  1,
+                                  "assets":  [
+                                                 {
+                                                     "path":  "bulk-v1/assets/LiveSocial_Cosmic_Kingdom_Transparent.gif",
+                                                     "bytes":  4274541,
+                                                     "sha256":  "F7D30CDF5DD2011267F13C4D7BACEDBF34DFB645DEFC4C12675B4760F66941ED",
+                                                     "type":  "gif"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/CosmicKingdom-Audio.m4a",
+                                                     "bytes":  197172,
+                                                     "sha256":  "81033F28BB68B8B91DF9216D8CB75E72B81C4B4601D0803AC58E081DE8731AA7",
+                                                     "type":  "m4a"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/gifts-vap/legend-cosmic-kingdom.mp4",
+                                                     "bytes":  1818826,
+                                                     "sha256":  "22B1578C45AFA7426AE461C25B36A8D54D8B837457A995BBB942FCAFC13C6E4A",
+                                                     "type":  "mp4"
+                                                 }
+                                             ]
+                              },
+    "legend-desert-falcon":  {
+                                 "version":  1,
+                                 "assets":  [
+                                                {
+                                                    "path":  "bulk-v1/assets/LiveSocial_Desert_Falcon_Transparent.gif",
+                                                    "bytes":  3949606,
+                                                    "sha256":  "7169924C6287A40529A28E14FACD19059369347C79DF49878FBCC1E62D0979A1",
+                                                    "type":  "gif"
+                                                },
+                                                {
+                                                    "path":  "bulk-v1/assets/royal-falcon-v2-audio.m4a",
+                                                    "bytes":  347128,
+                                                    "sha256":  "A7A80C9888343412B96C2578E21AACE99E08F22056CD8DD7C299DF168B67E74C",
+                                                    "type":  "m4a"
+                                                },
+                                                {
+                                                    "path":  "bulk-v1/assets/gifts-vap/royal-falcon-v2-ready.mp4",
+                                                    "bytes":  4267403,
+                                                    "sha256":  "D59161B86A246EE19772E3812DD178D07E7CB56CBB7E3BB5F8E6F79AC6BE7EBC",
+                                                    "type":  "mp4"
+                                                }
+                                            ]
+                             },
+    "legend-jungle-kingdom":  {
+                                  "version":  1,
+                                  "assets":  [
+                                                 {
+                                                     "path":  "bulk-v1/assets/LiveSocial_Jungle_Kingdom_Transparent.gif",
+                                                     "bytes":  7141384,
+                                                     "sha256":  "DB22A07221B78C5DFA7913C21DFA2AC1122DAC452D1FD4A9CB8A0F46BFB679DD",
+                                                     "type":  "gif"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/JungleKingdom-Audio.m4a",
+                                                     "bytes":  193652,
+                                                     "sha256":  "9DD7427B561D88971A5DDF64CEACC2B9C8177ECBD7D0DF6FB1873C0DF96C1667",
+                                                     "type":  "m4a"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/gifts-vap/legend-jungle-kingdom.mp4",
+                                                     "bytes":  2391964,
+                                                     "sha256":  "38C166B889E69B51B1BA03AED2B5F2517F1A20275D008F1E75CB35C15BC23431",
+                                                     "type":  "mp4"
+                                                 }
+                                             ]
+                              },
+    "legend-lion":  {
+                        "version":  1,
+                        "assets":  [
+                                       {
+                                           "path":  "bulk-v1/assets/LiveSocial_Lion_NoGreenHalo_16x9.gif",
+                                           "bytes":  6719958,
+                                           "sha256":  "F3DB05ABEEB5574257FA8CB0E1644B7A9CA37778D7B6F12EA98E638E25EE9434",
+                                           "type":  "gif"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/LIVEXA-Lion-V3.m4a",
+                                           "bytes":  223624,
+                                           "sha256":  "16961C7B9D360C18B1D030D751689F4D9C2D111783DAD3C15635A5E43323E49C",
+                                           "type":  "m4a"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/gifts-vap/legend-lion-v3-ready.mp4",
+                                           "bytes":  4942017,
+                                           "sha256":  "E447922F34B45025E4D3F9BC2E6B4B0A0FFF8BE61675E1C7C874B207159783E2",
+                                           "type":  "mp4"
+                                       }
+                                   ]
+                    },
+    "legend-luxury-yacht":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/LiveSocial_Luxury_Yacht_Transparent.gif",
+                                                   "bytes":  3238991,
+                                                   "sha256":  "A1339498D2A5B73CC395A29363D9723B091FAC921C40FE82A5339D77E2911DF1",
+                                                   "type":  "gif"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/LuxuryYacht-Audio.m4a",
+                                                   "bytes":  198610,
+                                                   "sha256":  "9311D422575B9C7ACA807DC352A0F9F7BB5BAEEC682E83342338752A245907D4",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/legend-luxury-yacht.mp4",
+                                                   "bytes":  1889281,
+                                                   "sha256":  "933EB1E023875615C4F2AD7DEB11CDAE550A9C221F8897524B2A0704ABD00AB1",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "legend-royal-car":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/LiveSocial_Royal_Car_Transparent.gif",
+                                                "bytes":  7303206,
+                                                "sha256":  "741A749B94D5DAB9368900417032FAC7C32B9FC6E2A2BF25CBF3C6252E8134ED",
+                                                "type":  "gif"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/RoyalCar-Audio.m4a",
+                                                "bytes":  196614,
+                                                "sha256":  "C02EC207BABC88A2221B6C686D5B9E721D54CEA007BBBD33AC81BA8B49306859",
+                                                "type":  "m4a"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/gifts-vap/legend-royal-car.mp4",
+                                                "bytes":  2446981,
+                                                "sha256":  "1CEAE670ACC95A942DFB2265F5A44B591845A1E9A24B78E21070A6612FBE782E",
+                                                "type":  "mp4"
+                                            }
+                                        ]
+                         },
+    "love-capsule":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/love-capsule-thumbnail.png",
+                                            "bytes":  90556,
+                                            "sha256":  "5F397C321B8204DCEFABB6B9283E0463ADD15562B7EE2BA42F2CB9C6F1E5B396",
+                                            "type":  "png"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/love-capsule-audio.m4a",
+                                            "bytes":  76121,
+                                            "sha256":  "BA2CFF9ED9BE92473DEA7B6B0432C4FCEA746F0FCE4D85FA68C4AAE8E17F9414",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/love-capsule-ready.mp4",
+                                            "bytes":  330311,
+                                            "sha256":  "681C16691A44FC281AD5BFF60AFF39CDE6F1A7BC0DB7D5AD7850CC0B9120B5BA",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "luxury-villa":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/LiveSocial_Luxury_Villa_Balanced_Transparent.gif",
+                                            "bytes":  6473902,
+                                            "sha256":  "991E8E37926FCF7958D369D29829914117003A8BFE4E4DA09A1FED930E8722C5",
+                                            "type":  "gif"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/Luxury-Villa-Audio.m4a",
+                                            "bytes":  245775,
+                                            "sha256":  "1BC42F4FD46D6BDFB8300AF042FE63078A415747846A796D01432DE802C019CC",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/luxury-villa.mp4",
+                                            "bytes":  2530870,
+                                            "sha256":  "C6A0B6D1919C3515152101029664676497366C34768480D25C094A16F829CD15",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "mystic-blue-cat":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/mystic-blue-cat-thumbnail.png",
+                                               "bytes":  472172,
+                                               "sha256":  "4F9B2821B8ABCE291926C9CEEB4316344D9E7F1B75E77E1505D1F1EBFA74BEE9",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/mystic-blue-cat-audio.m4a",
+                                               "bytes":  120979,
+                                               "sha256":  "944CC3273F1B45F79C648A0051AB4A7DC2DA304D7B17F4AE93593A53DCA26142",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/mystic-blue-cat-ready.mp4",
+                                               "bytes":  1357180,
+                                               "sha256":  "E52FA398A54E35A087BA6C745F0BE692825009317EB3289296D66482A0354638",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "mystic-turtle":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/mystic-turtle-thumbnail.png",
+                                             "bytes":  325944,
+                                             "sha256":  "FDCB0A470325131EA42A0543FF82CB7981FBD3F3BA713212785CBBE6C17CB2E0",
+                                             "type":  "png"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/mystic-turtle-audio.m4a",
+                                             "bytes":  147132,
+                                             "sha256":  "8BCA1DCEBC7C0734BAC394982459BAD5FEC3A58A0C20D7358708FAD67E5EFCD3",
+                                             "type":  "m4a"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/gifts-vap/mystic-turtle-ready.mp4",
+                                             "bytes":  1041034,
+                                             "sha256":  "8BCD44EA18242ECBA5524BFCE465E79E5A13F89F010E4375E4E917AD13FA998D",
+                                             "type":  "mp4"
+                                         }
+                                     ]
+                      },
+    "ocean-whale":  {
+                        "version":  1,
+                        "assets":  [
+                                       {
+                                           "path":  "bulk-v1/assets/ocean-whale-thumbnail.png",
+                                           "bytes":  462975,
+                                           "sha256":  "B1985DDD6C6F6A3284A1943927EF98D4C6FF60C57918067FDC6368B29EDD8C63",
+                                           "type":  "png"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/ocean-whale-audio.m4a",
+                                           "bytes":  175141,
+                                           "sha256":  "7ED3586A6E0F010747CE79BFBD246DA5A0AF95A535E1F347A088F88A57A42E27",
+                                           "type":  "m4a"
+                                       },
+                                       {
+                                           "path":  "bulk-v1/assets/gifts-vap/ocean-whale-ready.mp4",
+                                           "bytes":  1323079,
+                                           "sha256":  "AF878FE037530FCA2B5E4B51412D197AE1CE06CEFC193C69D29F382075FDE955",
+                                           "type":  "mp4"
+                                       }
+                                   ]
+                    },
+    "pirate-captain":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/pirate-captain-thumbnail.png",
+                                              "bytes":  397107,
+                                              "sha256":  "180C2B71C8BA2FA92077C44A8D02C8A17BD927D8E408849B656ABC08CB439723",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/pirate-captain-audio.m4a",
+                                              "bytes":  99593,
+                                              "sha256":  "38D14942BC594CB0C3F0095D1A329212D376A824493CA7A13C4E52611E5A2A9D",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/pirate-captain-ready.mp4",
+                                              "bytes":  675223,
+                                              "sha256":  "D6EC8D0692549D955EA88D6974EEE933D0CE31EC427B6CD02527990203A09A0B",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       },
+    "rose":  {
+                 "version":  1,
+                 "assets":  [
+
+                            ]
+             },
+    "royal-peacock":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/royal-peacock-thumbnail.png",
+                                             "bytes":  407993,
+                                             "sha256":  "985173A96C5B1BC5DFA7EF42E853D3A626C26871E57A2BB2953A4BEA70935E3A",
+                                             "type":  "png"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/royal-peacock-audio.m4a",
+                                             "bytes":  207015,
+                                             "sha256":  "E5C25BCB2CDFC405505B02617045559230ED966481F3B8D35B86063E6DAE0E90",
+                                             "type":  "m4a"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/gifts-vap/royal-peacock-ready.mp4",
+                                             "bytes":  1217049,
+                                             "sha256":  "799B843FF3F1FCB41F28AD4282AEC25141C2460F8411C049AFE1B2788CA3E0B8",
+                                             "type":  "mp4"
+                                         }
+                                     ]
+                      },
+    "royal-swan":  {
+                       "version":  1,
+                       "assets":  [
+                                      {
+                                          "path":  "bulk-v1/assets/royal-swan-thumbnail.png",
+                                          "bytes":  264133,
+                                          "sha256":  "7AA746467453B73A1AB352DA77A41BF6B50A88308A10A2D9B1659FAEBCA6A3B9",
+                                          "type":  "png"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/gifts-vap/royal-swan-ready.mp4",
+                                          "bytes":  2329829,
+                                          "sha256":  "A2DDB2FF25AC87A86B5DD571DAB53D021C43B7FD0BB0FED0F8645997C499AC13",
+                                          "type":  "mp4"
+                                      }
+                                  ]
+                   },
+    "sky-pirate-ship":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/sky-pirate-ship-thumbnail.png",
+                                               "bytes":  562896,
+                                               "sha256":  "5B055AC48B6199DE083DCA4484B76CC367DDDAD5493E46C149F9B3DF1674E50D",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/sky-pirate-ship-audio.m4a",
+                                               "bytes":  173301,
+                                               "sha256":  "66057020023839BCAFFE7A7F0EE16D39B10397A6D5D492823E3E7213D7407616",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/sky-pirate-ship-ready.mp4",
+                                               "bytes":  1537865,
+                                               "sha256":  "4324485A9A792DA5B94F100AE1524591033F6BC1841F11450E79F46204B2C27B",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "snow-fox":  {
+                     "version":  1,
+                     "assets":  [
+                                    {
+                                        "path":  "bulk-v1/assets/snow-fox-thumbnail-v2.png",
+                                        "bytes":  210513,
+                                        "sha256":  "938CABA761B8F1DEC82A3D838B80C5C4C286CE8403D1E0AB9CA2505FA08F1ED5",
+                                        "type":  "png"
+                                    },
+                                    {
+                                        "path":  "bulk-v1/assets/LIVEXA-Snow-Fox-V2.m4a",
+                                        "bytes":  378892,
+                                        "sha256":  "7031333DC73E9DB6E3A77D2DB35CA9DA6DF70D95C2BFFB7ADB7B14824F1B64FA",
+                                        "type":  "m4a"
+                                    },
+                                    {
+                                        "path":  "bulk-v1/assets/gifts-vap/snow-fox-v2-ready.mp4",
+                                        "bytes":  6072453,
+                                        "sha256":  "3A680E00BC2F719B10A1549A51DDC7D7194F21446E3537D00608B019FB282D21",
+                                        "type":  "mp4"
+                                    }
+                                ]
+                 },
+    "solar-temple":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/solar-temple-thumbnail.png",
+                                            "bytes":  597025,
+                                            "sha256":  "4D4894268695279C1FED7979AB1DEC113DD3C0D05549D9B977F285FF27CC11E4",
+                                            "type":  "png"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/solar-temple-audio.m4a",
+                                            "bytes":  307758,
+                                            "sha256":  "623A621058E739EE982A842D3788AB67F714B524673A8A1072DDEA5C0C491151",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/solar-temple-ready.mp4",
+                                            "bytes":  4711370,
+                                            "sha256":  "175FE46A84030D8B6A747DE41AD98C685EEE905C78CB4337DCDFE5864DA4474E",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "supercar-transparent-test-v1":  {
+                                         "version":  1,
+                                         "assets":  [
+                                                        {
+                                                            "path":  "bulk-v1/assets/Supercar-Transparent-Test.gif",
+                                                            "bytes":  5533408,
+                                                            "sha256":  "709B5BA1A3304864385F25BD0489C62115A33F504E9EC4E119CCFCAC24047767",
+                                                            "type":  "gif"
+                                                        },
+                                                        {
+                                                            "path":  "bulk-v1/assets/supercar-racing-v2-audio.m4a",
+                                                            "bytes":  212622,
+                                                            "sha256":  "3B35C281CB768A848C78F29B6BFB263181132F618FAB036B3C3D9878637351EB",
+                                                            "type":  "m4a"
+                                                        },
+                                                        {
+                                                            "path":  "bulk-v1/assets/gifts-vap/supercar-racing-v2-ready.mp4",
+                                                            "bytes":  2379408,
+                                                            "sha256":  "992744547AE680043D57B05011B56EFED2ADD8E4D3EA8A69B59DCE76D06AFCCC",
+                                                            "type":  "mp4"
+                                                        }
+                                                    ]
+                                     },
+    "unicorn":  {
+                    "version":  1,
+                    "assets":  [
+                                   {
+                                       "path":  "bulk-v1/assets/LiveSocial_White_Unicorn_Transparent.gif",
+                                       "bytes":  7905797,
+                                       "sha256":  "093C6AFB7A1522BAC926BB93C69472742A5C783C8489C3425245DA2169FA8403",
+                                       "type":  "gif"
+                                   },
+                                   {
+                                       "path":  "bulk-v1/assets/gifts-vap/unicorn.mp4",
+                                       "bytes":  3907483,
+                                       "sha256":  "0FA13CBBE96B844906DE946CD4E0BA77FA5FBDBB6E9C740726C3F053616B4821",
+                                       "type":  "mp4"
+                                   }
+                               ]
+                },
+    "white-arabian-royal":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/LiveSocial-White-Arabian-Royal-Gift.gif",
+                                                   "bytes":  4794443,
+                                                   "sha256":  "2AC8CC6D78A9EFB3BD02374A43688C3376014FA162F84577E9109E4D38C76505",
+                                                   "type":  "gif"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/White-Arabian-Royal.m4a",
+                                                   "bytes":  243988,
+                                                   "sha256":  "CA581E16BDB939EE4959C6F06235949692271E69B7D3DB5FB09920AF32FF2211",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/white-arabian-royal.mp4",
+                                                   "bytes":  2215847,
+                                                   "sha256":  "BF24296682B83B6E2A11458B1BB1C2F8C3B8CADA90A3D1C0CAA12AD35C0FA419",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "white-snow-lion":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/White-Snow-Lion-Clean-Top-Line.gif",
+                                               "bytes":  4625113,
+                                               "sha256":  "E9407BE49DD7EC26F4D1BC53F7A934E326A4684413973D91E67B7B282E92EB9C",
+                                               "type":  "gif"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/White-Snow-Lion-Roar-Birds.m4a",
+                                               "bytes":  195117,
+                                               "sha256":  "4C7765F904F25DD27776FD8261D937C1A43DC877CCA56E27C5724164576B3C5B",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/white-snow-lion.mp4",
+                                               "bytes":  1892325,
+                                               "sha256":  "E6E500377D491BB42D3BFB14C14B9131102E74D2835D0E44EB5CA04B56A0AE1D",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "wolf-moon":  {
+                      "version":  1,
+                      "assets":  [
+                                     {
+                                         "path":  "bulk-v1/assets/LiveSocial_Wolf_Moon_Transparent.gif",
+                                         "bytes":  6679201,
+                                         "sha256":  "0D7B369436C90C4009E37AB4D2A9744907C3C32C32743B5682B5A5E627CF7BA4",
+                                         "type":  "gif"
+                                     },
+                                     {
+                                         "path":  "bulk-v1/assets/wolf-moon-v2-audio.m4a",
+                                         "bytes":  134419,
+                                         "sha256":  "7EF3F6770CE2C1E35BA11CCBC0850C8D11D98AF2D6892E0D8A5644D40CC19040",
+                                         "type":  "m4a"
+                                     },
+                                     {
+                                         "path":  "bulk-v1/assets/gifts-vap/wolf-moon-v2-ready.mp4",
+                                         "bytes":  1498510,
+                                         "sha256":  "6C4AB4A6FB39031232D0BDF6C6A8AE0BA1C84DB2CADA8091714D794095223AC4",
+                                         "type":  "mp4"
+                                     }
+                                 ]
+                  },
+    "dinosaur":  {
+                     "version":  1,
+                     "assets":  [
+                                    {
+                                        "path":  "bulk-v1/assets/dinosaur-thumbnail.png",
+                                        "bytes":  593930,
+                                        "sha256":  "8A342029927065633CE3C482252D8CCA8DD82F5150E049B64617DA3157B7C8D6",
+                                        "type":  "png"
+                                    },
+                                    {
+                                        "path":  "bulk-v1/assets/LIVEXA-Dinosaur-V2.m4a",
+                                        "bytes":  174589,
+                                        "sha256":  "8C3E8506A4D3EDBED7B5035B079B903940FD048DF25639ADEF809BC3B2EE8029",
+                                        "type":  "m4a"
+                                    },
+                                    {
+                                        "path":  "bulk-v1/assets/gifts-vap/dinosaur-v2-ready.mp4",
+                                        "bytes":  3202197,
+                                        "sha256":  "8C1AC9F8D704DB223C329774C5DAB3FA466F756ABD132C381CB17A5DF81404AB",
+                                        "type":  "mp4"
+                                    }
+                                ]
+                 },
+    "snowmoon-umbrella":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/snowmoon-umbrella-thumbnail.png",
+                                                 "bytes":  284241,
+                                                 "sha256":  "4765B7FC94405A5F56E7DD1F05E17DF0DFD1436D5197F3F46DD480C6E4F41583",
+                                                 "type":  "png"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/LIVEXA-Snowmoon-Umbrella-V2.m4a",
+                                                 "bytes":  348621,
+                                                 "sha256":  "2F79F525A62D56D7D888404904EA70B672F9D475683CCB83B1B3910CF5FC2666",
+                                                 "type":  "m4a"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/gifts-vap/snowmoon-umbrella-v2-ready.mp4",
+                                                 "bytes":  5845310,
+                                                 "sha256":  "AF02CBA6DC636CFA8C151CC5744D29428741F1157CD9D5913949EB080AE4C53F",
+                                                 "type":  "mp4"
+                                             }
+                                         ]
+                          },
+    "robotic-octopus":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/robotic-octopus-thumbnail.png",
+                                               "bytes":  503850,
+                                               "sha256":  "BD43B1BFB95AFD10E1E1BCE89AEBCD7F8DB2D33331C1246D5E91D838C91523E1",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/robotic-octopus-audio.m4a",
+                                               "bytes":  190314,
+                                               "sha256":  "B481A29B2382EB101DD81DF7CCE60A857F3450F25F2CD424D1AAB431F69344E4",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/robotic-octopus-ready.mp4",
+                                               "bytes":  3581479,
+                                               "sha256":  "902229D8733B94747E20D55C2699A4283638B68F9987F11D0C3AE760725C6837",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "royal-lion-cub":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/royal-lion-cub-thumbnail.png",
+                                              "bytes":  439881,
+                                              "sha256":  "C202F3E4D0727F35388133C5E3D20CA4CC1513F57174D8F6994AFB8C080BCCA0",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/royal-lion-cub-audio.m4a",
+                                              "bytes":  233597,
+                                              "sha256":  "1A7B0A77F764F3336BC758017BD632F4BF660DEBD24758D56DEA60C217175D01",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/royal-lion-cub-ready.mp4",
+                                              "bytes":  2496110,
+                                              "sha256":  "B088487329EAA190428679D65973ED53930336078AE47FD563E87614E3755CB5",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       },
+    "legendary-sword":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/legendary-sword-thumbnail.png",
+                                               "bytes":  376440,
+                                               "sha256":  "B052A77EB4B201C67F42D2FD728567ED51DF49B31D0893EC4A7C85C9EB655F5A",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/legendary-sword-audio.m4a",
+                                               "bytes":  371336,
+                                               "sha256":  "82632222BE079F299611A3167EF9D210BDBC2BF38F6EF4A4FF2F8B66FEA582F0",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/legendary-sword-ready.mp4",
+                                               "bytes":  5574124,
+                                               "sha256":  "764661E7600723C3C6D676C32B9EC52843B1D7B82CB5CA93A4DDFE5E92C1CA8D",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "royal-kingdom":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/royal-kingdom-thumbnail.png",
+                                             "bytes":  642449,
+                                             "sha256":  "00E3B50B78294AB91C6E910310AFBA4ABD53B58480C0BE9E98C0C29253636FC4",
+                                             "type":  "png"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/royal-kingdom-audio.m4a",
+                                             "bytes":  393422,
+                                             "sha256":  "C5FA5D014CBAAF1A973501E1AE3036062828A1C39CAD4838CBAEDB8B203BDA9D",
+                                             "type":  "m4a"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/gifts-vap/royal-kingdom-ready.mp4",
+                                             "bytes":  6132799,
+                                             "sha256":  "7914B78DCA855E3211D607EEC2FF9C37150F5DC3AA79B423DD8532CD256D7A1D",
+                                             "type":  "mp4"
+                                         }
+                                     ]
+                      },
+    "dream-balloons":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/dream-balloons-thumbnail.png",
+                                              "bytes":  228598,
+                                              "sha256":  "6AA1DCF7A3A8930E5E60DE361C087D1877AF34A1A0521424540B89BEA4DCE2A0",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/dream-balloons-audio.m4a",
+                                              "bytes":  65790,
+                                              "sha256":  "501B0928790000B47093CC3F15597242885D008237ABFDBC644F1DBBC01067BA",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/dream-balloons-ready.mp4",
+                                              "bytes":  930053,
+                                              "sha256":  "5EA0FA6867849C7008F896FA1E6D4E5E7007C3D1A8350C5ADDE699AF068EB387",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       },
+    "love-balloon-festival":  {
+                                  "version":  1,
+                                  "assets":  [
+                                                 {
+                                                     "path":  "bulk-v1/assets/love-balloon-festival-thumbnail.png",
+                                                     "bytes":  366102,
+                                                     "sha256":  "D036DC769C5DE1D3B1B37CD71B992DCFA3B3294916ECB6F766DE27369A806807",
+                                                     "type":  "png"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/love-balloon-festival-audio.m4a",
+                                                     "bytes":  134415,
+                                                     "sha256":  "79D8902AF8BA6273D02CC49B6A06BC6295C80E2F700B8B7AE76C60E223D21C6E",
+                                                     "type":  "m4a"
+                                                 },
+                                                 {
+                                                     "path":  "bulk-v1/assets/gifts-vap/love-balloon-festival-ready.mp4",
+                                                     "bytes":  2354335,
+                                                     "sha256":  "7B78DAA5398FE4A723D9EB08E762806DF1533E664288BC2CB226ECF60380772D",
+                                                     "type":  "mp4"
+                                                 }
+                                             ]
+                              },
+    "royal-camel-caravan":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/royal-camel-caravan-thumbnail.png",
+                                                   "bytes":  353866,
+                                                   "sha256":  "BF541B2A0180214052BC393B155177C81A526E74889E5D49BED5FEE3BC262926",
+                                                   "type":  "png"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/royal-camel-caravan-audio.m4a",
+                                                   "bytes":  117315,
+                                                   "sha256":  "39D8BED3344D6A44FC986E12C14DE95F29E0408C2DA75F512C45D16446CDED4C",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/royal-camel-caravan-ready.mp4",
+                                                   "bytes":  1386760,
+                                                   "sha256":  "53A4E95648763437DEA38FA2E32E7A12C5D22020D93216807996F8B5389EC1EA",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "peach-heart-island":  {
+                               "version":  1,
+                               "assets":  [
+                                              {
+                                                  "path":  "bulk-v1/assets/peach-heart-island-thumbnail.png",
+                                                  "bytes":  296981,
+                                                  "sha256":  "CB3EC09FB4772BDCF731373ECE25391970243D2C06876106E4F2E496AE2A0816",
+                                                  "type":  "png"
+                                              },
+                                              {
+                                                  "path":  "bulk-v1/assets/peach-heart-island-audio.m4a",
+                                                  "bytes":  100834,
+                                                  "sha256":  "B5ADA187CEF3913F4E579F579A8D01B83288326CDC3F612200F2849914D4514C",
+                                                  "type":  "m4a"
+                                              },
+                                              {
+                                                  "path":  "bulk-v1/assets/gifts-vap/peach-heart-island-ready.mp4",
+                                                  "bytes":  1885787,
+                                                  "sha256":  "684CA3A2A0439F81636509B4F0A2569E987F79622DAA6AB2E4589D3F0203A565",
+                                                  "type":  "mp4"
+                                              }
+                                          ]
+                           },
+    "adventure-coaster":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/adventure-coaster-thumbnail.png",
+                                                 "bytes":  395196,
+                                                 "sha256":  "929A22F13C787CE469225BAEE6FF717743437C53D333CFCBFC4B6235CFADEB14",
+                                                 "type":  "png"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/adventure-coaster-audio.m4a",
+                                                 "bytes":  115737,
+                                                 "sha256":  "E1452B7FD1985A59E54B57CA2BBD208D7F8E81F4EB10F7DB576F785742F1D36A",
+                                                 "type":  "m4a"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/gifts-vap/adventure-coaster-ready.mp4",
+                                                 "bytes":  3789908,
+                                                 "sha256":  "A4F91D6543CBE081A8F84177CA9809D10CC3A553EF8C0A31AB626CE785988532",
+                                                 "type":  "mp4"
+                                             }
+                                         ]
+                          },
+    "turkey-gift-express":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/turkey-gift-express-thumbnail.png",
+                                                   "bytes":  381233,
+                                                   "sha256":  "782005D7BF51B9CD978C1BC140046CD41184AB035D19DBC40227265BBAAF5102",
+                                                   "type":  "png"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/turkey-gift-express-audio.m4a",
+                                                   "bytes":  123640,
+                                                   "sha256":  "D4158563492E0AC720D25BB6A69C8C5610C7E04A8C366D7CF5D440D080E80EEF",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/turkey-gift-express-ready.mp4",
+                                                   "bytes":  2215690,
+                                                   "sha256":  "0A482AF4112175A84401C067F9BE1648E1BEF8799F3DCB25FA8BCFC439C8FE10",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "dj-cat":  {
+                   "version":  1,
+                   "assets":  [
+                                  {
+                                      "path":  "bulk-v1/assets/dj-cat-thumbnail.png",
+                                      "bytes":  369544,
+                                      "sha256":  "7B7F024BFDF9735C30D19E0C5C658457220BCDFE7A023C2333472E1773909224",
+                                      "type":  "png"
+                                  },
+                                  {
+                                      "path":  "bulk-v1/assets/dj-cat-audio.m4a",
+                                      "bytes":  92576,
+                                      "sha256":  "A1B3702F8347D6E932F8A2B6EE9BC8EC54F699538D78E2143AA745D4ACB89E80",
+                                      "type":  "m4a"
+                                  },
+                                  {
+                                      "path":  "bulk-v1/assets/gifts-vap/dj-cat-ready.mp4",
+                                      "bytes":  2509534,
+                                      "sha256":  "E346E6DB9FC2AA8DDF331E25BCFE678601015AC8994CBC9351CEC7773EDA6225",
+                                      "type":  "mp4"
+                                  }
+                              ]
+               },
+    "royal-star-palace":  {
+                              "version":  1,
+                              "assets":  [
+                                             {
+                                                 "path":  "bulk-v1/assets/royal-star-palace-thumbnail.png",
+                                                 "bytes":  369770,
+                                                 "sha256":  "23787B2A5F63A934C2715FDA036B291FD076933654B42571442C8BC1C3753A0A",
+                                                 "type":  "png"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/royal-star-palace-audio.m4a",
+                                                 "bytes":  105750,
+                                                 "sha256":  "8A93233D76EA80C8B86043C606AB9C16225DA72B8E937A2661E33AF2AEFC3335",
+                                                 "type":  "m4a"
+                                             },
+                                             {
+                                                 "path":  "bulk-v1/assets/gifts-vap/royal-star-palace-ready.mp4",
+                                                 "bytes":  1572585,
+                                                 "sha256":  "B533C3359EA6A03B26A305F1ED3DE8AACA5C4406C42D8DAAAD569CCA7048B08C",
+                                                 "type":  "mp4"
+                                             }
+                                         ]
+                          },
+    "crystal-heart-island":  {
+                                 "version":  1,
+                                 "assets":  [
+                                                {
+                                                    "path":  "bulk-v1/assets/crystal-heart-island-thumbnail.png",
+                                                    "bytes":  474580,
+                                                    "sha256":  "B35B56AAAB6B14D8E73FA6EB3EC4DCD45CA257AC6B8ED8F700B157A3CBC518D9",
+                                                    "type":  "png"
+                                                },
+                                                {
+                                                    "path":  "bulk-v1/assets/crystal-heart-island-audio.m4a",
+                                                    "bytes":  133663,
+                                                    "sha256":  "500D72EC69502468185825F49032C5BC9E34F639935C46AB081EEF3EE23DEEDF",
+                                                    "type":  "m4a"
+                                                },
+                                                {
+                                                    "path":  "bulk-v1/assets/gifts-vap/crystal-heart-island-ready.mp4",
+                                                    "bytes":  3424873,
+                                                    "sha256":  "8DE75A5D1963FD85496A95D8929C967E1EC44CC0D5039854B2B082A5AE382786",
+                                                    "type":  "mp4"
+                                                }
+                                            ]
+                             },
+    "harbour-bridge":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/harbour-bridge-thumbnail.png",
+                                              "bytes":  356966,
+                                              "sha256":  "B4B27C591A896643D47825F2B2FF6AC2A55A3A23E7F5DA63C66E78D502028F1B",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/harbour-bridge-audio.m4a",
+                                              "bytes":  128353,
+                                              "sha256":  "7B61F3ACFA5C89F91F818A04676082294C09925B027F1AC3AF08EBE295A56693",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/harbour-bridge-ready.mp4",
+                                              "bytes":  2173558,
+                                              "sha256":  "84F74E1B85AB36C6D54B2E753BDA0E80D83AFE4986B7900E7619CB99FD5AE40E",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       },
+    "hero-bear-squad":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/hero-bear-squad-thumbnail.png",
+                                               "bytes":  402660,
+                                               "sha256":  "C1EE50755DCC2A5A7BC614DAB324514A28CA8D945AD12041CA8AA361DD0DE117",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/hero-bear-squad-audio.m4a",
+                                               "bytes":  133647,
+                                               "sha256":  "F3FD54A15A199C22714472D3F7E6E90BDBC705353BA52B6A8239CC96975B75D5",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/hero-bear-squad-ready.mp4",
+                                               "bytes":  2077569,
+                                               "sha256":  "69B44D32102D4AE07743D80831CF2206ADAD6B0BA01F7D1D11EA245DEE2A1C75",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "thunder-hammer":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/thunder-hammer-thumbnail.png",
+                                              "bytes":  313133,
+                                              "sha256":  "2AEF3770672BAD9679AA8A9E5DCAC1858BBA022AB9D1DECA5FB63E597F0F6E4F",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/thunder-hammer-audio.m4a",
+                                              "bytes":  84530,
+                                              "sha256":  "3E03DD0636A099CD8016AE85B42EC90B697CF1272352A20A2D475FD3FB0A5B49",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/thunder-hammer-ready.mp4",
+                                              "bytes":  1026127,
+                                              "sha256":  "FA2881D35832D9B3000B91D5AB4279D55EBB470C020D8DDD2ADA13C3BF1A1CF7",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       },
+    "hero-bear":  {
+                      "version":  1,
+                      "assets":  [
+                                     {
+                                         "path":  "bulk-v1/assets/hero-bear-thumbnail.png",
+                                         "bytes":  293205,
+                                         "sha256":  "65F1AD3DC5CDFFA64722B61D2B52E8EDF51875B0C473B7343AC3619BCD3619AA",
+                                         "type":  "png"
+                                     },
+                                     {
+                                         "path":  "bulk-v1/assets/hero-bear-audio.m4a",
+                                         "bytes":  68408,
+                                         "sha256":  "2F9230B6751221D0141B8FC1E25808566FB747A26337E39A698DECA932AB11F0",
+                                         "type":  "m4a"
+                                     },
+                                     {
+                                         "path":  "bulk-v1/assets/gifts-vap/hero-bear-ready.mp4",
+                                         "bytes":  1295845,
+                                         "sha256":  "D47F3DBBAB33E70C201B87FC27F160F338CAB3031D78B234E1EC67B97023A49F",
+                                         "type":  "mp4"
+                                     }
+                                 ]
+                  },
+    "pink-pearl":  {
+                       "version":  1,
+                       "assets":  [
+                                      {
+                                          "path":  "bulk-v1/assets/pink-pearl-thumbnail.png",
+                                          "bytes":  221868,
+                                          "sha256":  "76D636CC16CAB7A0B64A3E8E5DC7C61A7AF87B22FE6DA2D16D21FF484EEA606E",
+                                          "type":  "png"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/pink-pearl-audio.m4a",
+                                          "bytes":  60464,
+                                          "sha256":  "61C9F403E8A1CE1BB98C2AB790CEEA56510D15DFC8DFCF62051320E7B1761005",
+                                          "type":  "m4a"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/gifts-vap/pink-pearl-ready.mp4",
+                                          "bytes":  875485,
+                                          "sha256":  "F6A6CAE58F6D8C4B831298BA4C5849850399A07E1C0F876EE3A5A0FF51D44CB3",
+                                          "type":  "mp4"
+                                      }
+                                  ]
+                   },
+    "bubble-puffer":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/bubble-puffer-thumbnail.png",
+                                             "bytes":  237289,
+                                             "sha256":  "1B8C8A31170299F4A5BE45D7571CAEBECA05C2487096041426C33EBEF9149C39",
+                                             "type":  "png"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/bubble-puffer-audio.m4a",
+                                             "bytes":  54310,
+                                             "sha256":  "549F03C8068EC362A1419C55A3FB09E8E930D70886CACA415E9B3BA29253FAE8",
+                                             "type":  "m4a"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/gifts-vap/bubble-puffer-ready.mp4",
+                                             "bytes":  778895,
+                                             "sha256":  "ACD8C993CACFCCAFA70E7CB751241416AB0962BCA0670D7B550D46D07D72161F",
+                                             "type":  "mp4"
+                                         }
+                                     ]
+                      },
+    "cosmic-heart-flight":  {
+                                "version":  1,
+                                "assets":  [
+                                               {
+                                                   "path":  "bulk-v1/assets/cosmic-heart-flight-thumbnail.png",
+                                                   "bytes":  249256,
+                                                   "sha256":  "38FB3187E9B9DD63A237AC1D8C26D8C49EF098D172D1F8ED6D5D086750BBBE60",
+                                                   "type":  "png"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/cosmic-heart-flight-audio.m4a",
+                                                   "bytes":  81042,
+                                                   "sha256":  "715524F1C035328087AC704E5EBC29243CF359D7B260D7B9B83A562426A61969",
+                                                   "type":  "m4a"
+                                               },
+                                               {
+                                                   "path":  "bulk-v1/assets/gifts-vap/cosmic-heart-flight-ready.mp4",
+                                                   "bytes":  1687616,
+                                                   "sha256":  "A81D35A7DB24017966E45DAE9D2DF88839593697F1D4F9A651D2C4D0E9CDFCA6",
+                                                   "type":  "mp4"
+                                               }
+                                           ]
+                            },
+    "mystic-fox-heart":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/mystic-fox-heart-thumbnail.png",
+                                                "bytes":  279212,
+                                                "sha256":  "1430D1DB6261E9B1CDB5B034FF90A4FD92C3C15009C150A0456C2063565A0A78",
+                                                "type":  "png"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/mystic-fox-heart-audio.m4a",
+                                                "bytes":  86297,
+                                                "sha256":  "6E026F21D7909165DE9F1A3986C5CE3751EB3070BEA3E12FF795512559567478",
+                                                "type":  "m4a"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/gifts-vap/mystic-fox-heart-ready.mp4",
+                                                "bytes":  1881008,
+                                                "sha256":  "E7823E58B1F37216312CDC07E74CEF2FD695583465348CC66B095432FABBB69B",
+                                                "type":  "mp4"
+                                            }
+                                        ]
+                         },
+    "sky-bomber-squad":  {
+                             "version":  1,
+                             "assets":  [
+                                            {
+                                                "path":  "bulk-v1/assets/sky-bomber-squad-thumbnail.png",
+                                                "bytes":  235123,
+                                                "sha256":  "BADDA3A2E43F0363E3F314B21E0D3C1CF64ECD656016F4A7E0243D87FF06C126",
+                                                "type":  "png"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/sky-bomber-squad-audio.m4a",
+                                                "bytes":  117803,
+                                                "sha256":  "9C8EABE1640A73AB4BDE165A7B681E65CE06769BFEC9245A8881622A73A5CD05",
+                                                "type":  "m4a"
+                                            },
+                                            {
+                                                "path":  "bulk-v1/assets/gifts-vap/sky-bomber-squad-ready.mp4",
+                                                "bytes":  2024846,
+                                                "sha256":  "ADB909EE6912CF97F678EBFBE956F47B678C523323891539ABF84D1BBF9CC91B",
+                                                "type":  "mp4"
+                                            }
+                                        ]
+                         },
+    "cosmic-meteor":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/cosmic-meteor-thumbnail.png",
+                                             "bytes":  288445,
+                                             "sha256":  "CFFAA16B4B1A327BB9281C3AB02345BAFEDDED0A05349ABE3E5316007D1C5D08",
+                                             "type":  "png"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/cosmic-meteor-audio.m4a",
+                                             "bytes":  117222,
+                                             "sha256":  "EAD59299D29660459F4CF9B8FC94DC0FFF2E6BD3C92A94C06D41C4B63C85DE3F",
+                                             "type":  "m4a"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/gifts-vap/cosmic-meteor-ready.mp4",
+                                             "bytes":  1818385,
+                                             "sha256":  "C004FDDF2B73C4846312117C782C47DDC85204C7325C20EBA2C8DFF7BBA63F3D",
+                                             "type":  "mp4"
+                                         }
+                                     ]
+                      },
+    "crystal-heart":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/popular-crystal-heart.gif",
+                                             "bytes":  345553,
+                                             "sha256":  "EA5367F4B3690E11D809524411A1D766539F1941F745317C1EB1543E95141B5C",
+                                             "type":  "gif"
+                                         }
+                                     ]
+                      },
+    "money-gun":  {
+                      "version":  1,
+                      "assets":  [
+                                     {
+                                         "path":  "bulk-v1/assets/popular-money-gun.gif",
+                                         "bytes":  256015,
+                                         "sha256":  "BF53782AFA56765618471F5E95AB9C8BC197E0E3683CBFC44C87ACDD2FF252B5",
+                                         "type":  "gif"
+                                     }
+                                 ]
+                  },
+    "fireworks":  {
+                      "version":  1,
+                      "assets":  [
+                                     {
+                                         "path":  "bulk-v1/assets/popular-fireworks.gif",
+                                         "bytes":  652327,
+                                         "sha256":  "B0C0B805CDD64B2EB3F2C975807047C05F2E7B6612D52B1E35CB582779C0975E",
+                                         "type":  "gif"
+                                     }
+                                 ]
+                  },
+    "mystic-sorcerer":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/mystic-sorcerer-thumbnail.png",
+                                               "bytes":  552342,
+                                               "sha256":  "29218FDCEC861E0E2993D4566C4B185EDC013D79D2F88B60201787DADF0CA44F",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/mystic-sorcerer-audio.m4a",
+                                               "bytes":  139636,
+                                               "sha256":  "43D70771F77B2FBE1F4C8E44F9D2F866979B5AC8730B9CE826324F92BA4D5561",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/mystic-sorcerer-ready.mp4",
+                                               "bytes":  2140212,
+                                               "sha256":  "7DD753E8AC66C1B9E320CF0EB1EF801C8AB0EA1017E7E288771722D6CA502BDC",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "black-swan":  {
+                       "version":  1,
+                       "assets":  [
+                                      {
+                                          "path":  "bulk-v1/assets/black-swan-thumbnail.png",
+                                          "bytes":  501055,
+                                          "sha256":  "A0DA960A5D353DFC4C4C6449180CB52BD61B48741BBC40189560B2CC646ED260",
+                                          "type":  "png"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/black-swan-audio.m4a",
+                                          "bytes":  100805,
+                                          "sha256":  "C77FE90DD1833D41B926A8F227DA1202131289F56BD14A3FB2A4F09573E7FD60",
+                                          "type":  "m4a"
+                                      },
+                                      {
+                                          "path":  "bulk-v1/assets/gifts-vap/black-swan-ready.mp4",
+                                          "bytes":  1820796,
+                                          "sha256":  "C1588C72015BFA4A37A5C0B961F22749ED6B77917F03A30396D7B81C672C5719",
+                                          "type":  "mp4"
+                                      }
+                                  ]
+                   },
+    "snow-leopard":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/snow-leopard-thumbnail.png",
+                                            "bytes":  214001,
+                                            "sha256":  "206337C9D3EBB62F37C513088975E140246BF54C665CB4D2BB8D44E9EFB35B34",
+                                            "type":  "png"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/snow-leopard-audio.m4a",
+                                            "bytes":  116980,
+                                            "sha256":  "44A59BC4124C159F4E4A99670038E6F65D1E54A04293D7B103B3A8366AD3ACAC",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/snow-leopard-ready.mp4",
+                                            "bytes":  2829520,
+                                            "sha256":  "6489EB708787D199BDBD3D41AC84A60B758FF395165F34321233B83239EC831B",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "arabian-lion":  {
+                         "version":  1,
+                         "assets":  [
+                                        {
+                                            "path":  "bulk-v1/assets/arabian-lion-thumbnail.png",
+                                            "bytes":  635445,
+                                            "sha256":  "951ED7F325AC346467303676F6A7C1FEA2019A2AB71DD0BC16DC06E28D5F7B00",
+                                            "type":  "png"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/arabian-lion-audio.m4a",
+                                            "bytes":  152720,
+                                            "sha256":  "1724A18BDDB27A0E75894838B252FAD7955ED4B5F017B3335E8840AE96ACAEEC",
+                                            "type":  "m4a"
+                                        },
+                                        {
+                                            "path":  "bulk-v1/assets/gifts-vap/arabian-lion-ready.mp4",
+                                            "bytes":  3768588,
+                                            "sha256":  "414EA98452C22DD17CAADE4E00F9E4BF1BF1EA7EAB6357153C9CF33E836BB3B4",
+                                            "type":  "mp4"
+                                        }
+                                    ]
+                     },
+    "desert-riders":  {
+                          "version":  1,
+                          "assets":  [
+                                         {
+                                             "path":  "bulk-v1/assets/desert-riders-thumbnail.png",
+                                             "bytes":  310865,
+                                             "sha256":  "B3E1AB36C1E4C4CA0CBCB6FDFC6A611621F595CD457EB4C51DA2F0AA9451005C",
+                                             "type":  "png"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/desert-riders-audio.m4a",
+                                             "bytes":  166923,
+                                             "sha256":  "51D217ADB3B2B46C0E4C03A87786FBA25EC19A94D67225624CB7945A07B413A2",
+                                             "type":  "m4a"
+                                         },
+                                         {
+                                             "path":  "bulk-v1/assets/gifts-vap/desert-riders-ready.mp4",
+                                             "bytes":  2064794,
+                                             "sha256":  "D509CF1AAD807564CD614A7055C1010DBB6FDF5B86118D66B14D4DDDA7405E06",
+                                             "type":  "mp4"
+                                         }
+                                     ]
+                      },
+    "futuristic-city":  {
+                            "version":  1,
+                            "assets":  [
+                                           {
+                                               "path":  "bulk-v1/assets/arctic-whale-thumbnail.png",
+                                               "bytes":  407359,
+                                               "sha256":  "33D9DB873E51D4153A6E2F696F8E2785B7268EDB4E5B9546EAB21497E4F60E9F",
+                                               "type":  "png"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/arctic-whale-audio.m4a",
+                                               "bytes":  117574,
+                                               "sha256":  "4E987107E708EAF8BE067C9D133E6D4644483DD3D235880598981326ED0A0AC2",
+                                               "type":  "m4a"
+                                           },
+                                           {
+                                               "path":  "bulk-v1/assets/gifts-vap/arctic-whale-ready.mp4",
+                                               "bytes":  1236142,
+                                               "sha256":  "E879D5932A8E659840EECD50439EBA5742925F667D4CCB17C2725451DA4F3561",
+                                               "type":  "mp4"
+                                           }
+                                       ]
+                        },
+    "mystical-arena":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/mystical-arena-thumbnail.png",
+                                              "bytes":  586434,
+                                              "sha256":  "62FF924E0685A5138EAAC71811AE12A5952EB83EAFFC4D449D360098BC34DAF1",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/mystical-arena-audio.m4a",
+                                              "bytes":  116817,
+                                              "sha256":  "28A03D00430090171A9791BF21CD3E61BDA46C824F89C020FC61A14F62EC73EC",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/mystical-arena-ready.mp4",
+                                              "bytes":  2797593,
+                                              "sha256":  "C33C35715004D8C249B12BD846BB2E41C42D27390A98D73193FA47E2E47B168E",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       },
+    "desert-warrior":  {
+                           "version":  1,
+                           "assets":  [
+                                          {
+                                              "path":  "bulk-v1/assets/desert-warrior-thumbnail.png",
+                                              "bytes":  542821,
+                                              "sha256":  "640E30709AD097DF48CC395BCE62C0B2D7A4F9886E0821B505432013B9CBC1AA",
+                                              "type":  "png"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/desert-warrior-audio.m4a",
+                                              "bytes":  150428,
+                                              "sha256":  "D38A26A5202ACE278103A06E0F677C73E2C852667753D6D89FE57E3ECCE10039",
+                                              "type":  "m4a"
+                                          },
+                                          {
+                                              "path":  "bulk-v1/assets/gifts-vap/desert-warrior-ready.mp4",
+                                              "bytes":  3389890,
+                                              "sha256":  "E9A0230200352B6A8CB4C9D20106EC8BBE99DD3BA6F4DB4265B8D604798207F4",
+                                              "type":  "mp4"
+                                          }
+                                      ]
+                       }
+}
