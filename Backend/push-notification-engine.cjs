@@ -16,23 +16,21 @@ const {
 
 function createPushEngine(
     supabaseAdmin,
-    livekitRoomService,
-    options = {}
+    livekitRoomService
 ) {
     if (!supabaseAdmin) {
         throw new Error("Supabase Admin client required");
     }
 
-    // D4: Cloud caller supplies a verified messaging client. Node ADC remains unchanged.
-    const messaging = options.messaging || (() => {
-        const appName = "livexa-push";
-        const app = getApps().find(a => a.name === appName)
-            || initializeApp({
-                credential: applicationDefault(),
-                projectId: "livexa"
-            }, appName);
-        return getMessaging(app);
-    })();
+    const appName = "livexa-push";
+
+    const app = getApps().find(a => a.name === appName)
+        || initializeApp({
+            credential: applicationDefault(),
+            projectId: "livexa"
+        }, appName);
+
+    const messaging = getMessaging(app);
 
     const { verifyLiveEvent } =
         createPushLiveVerification(
@@ -174,14 +172,6 @@ function createPushEngine(
                     const trustedOrigin =
                         avatar.origin === storage.origin;
 
-                    const localDevelopment =
-                        avatar.protocol === "http:" &&
-                        avatar.hostname === "192.168.1.15" &&
-                        avatar.port === "54321" &&
-                        ["localhost", "127.0.0.1", "192.168.1.15"]
-                            .includes(storage.hostname) &&
-                        storage.port === "54321";
-
                     const publicAvatar =
                         avatar.pathname.startsWith(
                             "/storage/v1/object/public/Live%20Social/"
@@ -194,11 +184,8 @@ function createPushEngine(
                         !avatar.search &&
                         !avatar.hash &&
                         avatar.href.length <= 1500 &&
-                        (
-                            (avatar.protocol === "https:" &&
-                                trustedOrigin) ||
-                            localDevelopment
-                        )
+                        avatar.protocol === "https:" &&
+                        trustedOrigin
                     ) {
                         liveHostAvatar = avatar.href;
                     }
@@ -481,7 +468,7 @@ function createPushEngine(
     }
 
     async function runOnce() {
-        if (running) return {busy:false};
+        if (running) return;
 
         running = true;
 
@@ -509,7 +496,6 @@ function createPushEngine(
                 }
             }
 
-            return {busy: Boolean(jobs?.length)};
         } finally {
             running = false;
         }

@@ -73,7 +73,7 @@ export default function LivexaPKMVPResult({ left, right, leftScore, rightScore, 
   </View>;
 }
 const s = StyleSheet.create({
-  overlay:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center',zIndex:110},
+  overlay:{...StyleSheet.absoluteFill,alignItems:'center',justifyContent:'center',zIndex:110},
   card:{width:'86%',maxWidth:390,padding:12,borderRadius:22,borderWidth:1,borderColor:'#B89955',backgroundColor:'#101715',elevation:20},
   heading:{color:'#F5D484',fontSize:13,fontWeight:'800',textAlign:'center',letterSpacing:1,marginBottom:10},
   row:{flexDirection:'row',gap:8},side:{flex:1,minWidth:0,borderRadius:14,borderWidth:1,padding:9,alignItems:'center'},

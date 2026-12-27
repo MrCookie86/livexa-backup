@@ -1,6 +1,9 @@
 import { supabase } from '../supabaseClient';
 import { resolveVideoPosts } from './LivexaVideoPrivacyEngine';
 import { isFreshProfileVideoUrl } from './LivexaProfilePlayerPool';
+import { revokeLivexaFeedCache } from './LivexaFeedCacheSession';
+import { clearVideoCacheAsync } from 'expo-video';
+import { Platform } from 'react-native';
 
 type MediaPost = {
   id: string;
@@ -18,6 +21,27 @@ type CachedMedia = {
 
 const cache = new Map<string, CachedMedia>();
 let cacheOwner: string | null = null;
+let generation = 0;
+
+// The auth event callback performs no Supabase calls. Clear signed URL grants
+// synchronously; best-effort disk purge follows native player disposal.
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT' || (cacheOwner !== null && session?.user.id !== cacheOwner)) {
+    cache.clear();
+    cacheOwner = null;
+    generation++;
+    revokeLivexaFeedCache();
+    if (Platform.OS === 'android') {
+      const purge = async (attempt: number) => {
+        try { await clearVideoCacheAsync(); }
+        catch {
+          if (attempt < 3) setTimeout(() => { void purge(attempt + 1); }, 2000 * (attempt + 1));
+        }
+      };
+      setTimeout(() => { void purge(0); }, 1000);
+    }
+  }
+});
 
 const MAX_CACHE = 80;
 
@@ -38,10 +62,11 @@ export async function resolveForYouStartupMedia<
 ): Promise<T[]> {
   if (!posts.length) return [];
 
+  const requestedGeneration = generation;
   const auth = await supabase.auth.getSession();
 
   if (
-    auth.error ||
+    auth.error || requestedGeneration !== generation ||
     auth.data.session?.user.id !== expectedUserId
   ) {
     throw new Error('Account session changed.');
@@ -92,7 +117,7 @@ export async function resolveForYouStartupMedia<
 
     if (
       current.data.session?.user.id !== expectedUserId ||
-      cacheOwner !== expectedUserId
+      cacheOwner !== expectedUserId || requestedGeneration !== generation
     ) {
       throw new Error('Account session changed.');
     }
@@ -124,7 +149,7 @@ export async function resolveForYouStartupMedia<
 
   if (
     finalAuth.data.session?.user.id !== expectedUserId ||
-    cacheOwner !== expectedUserId
+    cacheOwner !== expectedUserId || requestedGeneration !== generation
   ) {
     throw new Error('Account session changed.');
   }

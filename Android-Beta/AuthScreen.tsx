@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Modal,
+  Image,
 } from 'react-native';
 import { supabase } from './supabaseClient';
 
@@ -142,6 +143,16 @@ export default function AuthScreen() {
         setMessage('Please enter your name and username.');
         return;
       }
+      // Match the DB trigger; existing usernames are not migrated.
+      if (!/^[a-z0-9._-]{3,32}$/.test(cleanUsername) ||
+          cleanUsername.startsWith('anon_')) {
+        setMessage('Username must be 3-32 letters, numbers, dots, underscores or hyphens. Choose a username not starting with anon_.');
+        return;
+      }
+      if ([...cleanName].length > 100 || /[\u0000-\u001f\u007f-\u009f]/.test(cleanName)) {
+        setMessage('Please enter a display name of up to 100 characters.');
+        return;
+      }
 
       if (password.length < 6) {
         setMessage('Password must be at least 6 characters.');
@@ -174,22 +185,31 @@ export default function AuthScreen() {
       if (password.length < 8) {
         throw new Error('Password must be at least 8 characters.');
       }
+      // LIVEXA_BF04_ATOMIC_SIGNUP: do not create an account on an unprepared server.
+      const { data: signupReady, error: signupReadyError } =
+        await supabase.rpc('livexa_signup_profile_ready_bf04');
+      if (signupReadyError || signupReady !== true) {
+        setMessage('Registration is temporarily unavailable. Please try again later.');
+        return;
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        ...(requiresConsent
-          ? {
-              options: {
-                data: {
-                  livexa_registration_consent: {
-                    age_confirmed: ageConfirmed,
-                    policies_accepted: policiesAccepted,
-                    policy_version_ids: policies.map(p => p.id),
-                  },
-                },
+        options: {
+          data: {
+            livexa_signup_identity_v1: true,
+            username: cleanUsername,
+            display_name: cleanName,
+            ...(requiresConsent ? {
+              livexa_registration_consent: {
+                age_confirmed: ageConfirmed,
+                policies_accepted: policiesAccepted,
+                policy_version_ids: policies.map(p => p.id),
               },
-            }
-          : {}),
+            } : {}),
+          },
+        },
       });
 
       if (error) {
@@ -209,25 +229,8 @@ export default function AuthScreen() {
         return;
       }
 
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .upsert(
-          {
-            id: data.user.id,
-            username: cleanUsername,
-            display_name: cleanName,
-            bio: null,
-            avatar_url: null,
-          },
-          {
-            onConflict: 'id',
-          }
-        );
-
-      if (profileError) {
-        setMessage(profileError.message);
-        return;
-      }
+      // The AFTER INSERT auth trigger has already created this account's
+      // profile transactionally. Never upsert or overwrite an existing profile.
 
       setMessage('Account created successfully.');
     } catch (error: any) {
@@ -247,8 +250,12 @@ export default function AuthScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.logoRow}>
-          <Text style={styles.logoLive}>Live</Text>
-          <Text style={styles.logoSocial}>Social</Text>
+          <Image
+            source={require('./assets/livexa-brand-splash.png')}
+            style={{ width: 180, height: 180 }}
+            resizeMode="contain"
+            accessibilityLabel="LIVEXA"
+          />
         </View>
 
         <Text style={styles.title}>
@@ -257,8 +264,8 @@ export default function AuthScreen() {
 
         <Text style={styles.subtitle}>
           {mode === 'login'
-            ? 'Sign in to continue to Live Social'
-            : 'Join Live Social and connect with creators'}
+            ? 'Sign in to continue to LIVEXA'
+            : 'Join LIVEXA and connect with creators'}
         </Text>
 
         {mode === 'signup' && (

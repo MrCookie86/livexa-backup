@@ -1,3 +1,4 @@
+import { LivexaGiftBoundaryView } from './components/LivexaGiftBannerGeometry';
 import { createRTG01Refresh } from './components/RTG01Refresh';
 import {PU07HostGlove} from './components/LivexaPKGlove';
 import LivexaLiveGoalHeader from './components/LivexaLiveGoalHeader';
@@ -16,6 +17,8 @@ import type { PremiumEntranceEvent } from './components/SoloPremiumEntrance';
 import { cancelActivePKMatch } from './components/PKCutService';
 import PKOpponentInviteModal from './components/PKOpponentInviteModal';
 import PKLiveKitRoom from './components/PKLiveKitRoom';
+import { Platform as EnhancePlatform } from 'react-native';
+import { LivexaEnhanceSheet } from './components/LivexaBeautyPanel';
 import PKLiveVideoTile from './components/PKLiveVideoTile';
 import PKOpponentGiftReceiver from './components/PKOpponentGiftReceiver';
 import LiveProfileBottomSheet from './components/LiveProfileBottomSheet';
@@ -49,6 +52,7 @@ import { Alert,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import { useLocalParticipant } from '@livekit/react-native';
 import { getGifterLevelProgress } from './LiveSocial-GifterRankingEngine';
 
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -68,6 +72,7 @@ import { GIFT_PRESENTATION_CATALOG, GIFT_STUDIO_CATALOG } from './components/Gif
 import SharedLiveGiftStudio from './components/SharedLiveGiftStudio';
 import WorldwideHostRankingModal from './components/WorldwideHostRankingModal';
 import PKSpeedChallengeTestMode from './components/PKSpeedChallengeTestMode';
+import LivexaSpeedChallengeCenter from './components/LivexaSpeedChallengeCenter';
 import { loadPKVerifiedState, sendVerifiedPKGift, finishVerifiedPKMatchIfDue, createPKGiftRequestId, loadPKWinStreaks, type PKVerifiedState } from './components/PKVerifiedGiftService';
 import { requestPKRematch, getPendingPKInvitations, getPKLiveRoomName, type PKMatch } from './components/PKMatchService';
 import PKIncomingInviteModal from './components/PKIncomingInviteModal';
@@ -179,6 +184,43 @@ const PK_GIFTER_BADGE_IMAGES = [
   require('./assets/GifterBadges/gifter_lv_50.png'),
 ];
 
+function PKPrivateSelfMic({ userId }: { userId: string }) {
+  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  if (localParticipant.identity !== userId || !localParticipant.permissions?.canPublish) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={isMicrophoneEnabled ? 'Mute my microphone' : 'Unmute my microphone'}
+      accessibilityState={{ disabled: pending }}
+      disabled={pending}
+      onPress={async (event) => {
+        event.stopPropagation();
+        if (busy.current) return;
+        busy.current = true;
+        setPending(true);
+        try {
+          await localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
+        } catch {
+          Alert.alert('Microphone', 'Unable to change microphone. Please try again.');
+        } finally {
+          busy.current = false;
+          setPending(false);
+        }
+      }}
+      style={{ position: 'absolute', right: 2, bottom: 0, width: 44, height: 44,
+        alignItems: 'center', justifyContent: 'center', zIndex: 20 }}
+    >
+      <View pointerEvents="none" style={{ width: 23, height: 23, borderRadius: 12,
+        backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={isMicrophoneEnabled ? 'mic-outline' : 'mic-off-outline'}
+          size={15} color={isMicrophoneEnabled ? '#FFFFFF' : '#FF6969'} />
+      </View>
+    </Pressable>
+  );
+}
+
 export default function PKBattleScreen({
   hostUserId,
   liveRoomId,
@@ -213,6 +255,7 @@ export default function PKBattleScreen({
   const [pkRankingVisible, setPkRankingVisible] = useState(false);
   const [pkHeaderRank, setPkHeaderRank] = useState<{ period: 'weekly' | 'hourly'; position: number } | null>(null);
   const [pkInteractVisible, setPkInteractVisible] = useState(false);
+  const [pkEnhanceOpen, setPkEnhanceOpen] = useState(false);
   // PK_CAMERA_DP_SWITCH_V2
   const pkCameraParticipantRef = useRef<
     import('livekit-client').LocalParticipant | null
@@ -1915,6 +1958,10 @@ export default function PKBattleScreen({
     !!verifiedPKState &&
     pkCurrentUserId === verifiedPKState.opponent_id;
 
+  // PK_PRIVATE_SELF_MIC_V1
+  const pkSelfMicVisible = pkCanControlCamera &&
+    pkCurrentUserId === pkLocalParticipantId;
+
   const handlePKVideoTileTap = (side: 'left' | 'right') => {
     if (!pkCurrentUserId) return;
     const leftId = pkSwapSides ? verifiedPKState?.opponent_id : (verifiedPKState?.host_id ?? hostUserId);
@@ -2041,12 +2088,11 @@ export default function PKBattleScreen({
             onPress={() => setPkRankingVisible(true)}
             style={styles.weeklyPill}
           >
-            <Ionicons name="flame" size={19} color="#FFD21F" />
-            <View>
-              <Text style={styles.weeklyTitle}>
+            <Ionicons name="flame" size={14} color="#FFD21F" />
+            <View style={{flexShrink:1,minWidth:0}}>
+              <Text numberOfLines={1} style={styles.weeklyTitle}>
                 {pkHeaderRank.period === 'weekly' ? 'Weekly' : 'Hourly'} No. {pkHeaderRank.position}
               </Text>
-              <Text style={styles.weeklySub}>Worldwide ranking</Text>
             </View>
           </Pressable>
         )}
@@ -2154,7 +2200,7 @@ export default function PKBattleScreen({
         </View>
       )}
 
-      <View style={styles.battleArea}>
+      <LivexaGiftBoundaryView boundary="camera" style={styles.battleArea}>
         <PKLiveKitRoom
   roomName={liveKitRoomName}
   hostVideoEnabled={pkCameraMode === 'camera'}
@@ -2164,7 +2210,7 @@ export default function PKBattleScreen({
     // Preserve existing session Camera/DP preference.
   }}
 >
-{!verifiedPKState && <PKSpeedChallengeTestMode onMultiplierChange={setSpeedTestMultiplier} />}
+{__DEV__ && !verifiedPKState && <PKSpeedChallengeTestMode onMultiplierChange={setSpeedTestMultiplier} />}
 
         <View style={{ flex: 1, flexDirection: "row" }}>
         <Pressable style={styles.playerPanel} onPress={() => handlePKVideoTileTap('left')}>
@@ -2244,6 +2290,9 @@ export default function PKBattleScreen({
               {displayName?.trim() || username || 'Live Creator'}
             </Text>
           </View>
+          {pkSelfMicVisible && pkCurrentUserId && liveKitRoomName && (
+            <PKPrivateSelfMic userId={pkCurrentUserId} />
+          )}
 </Pressable>
 
 
@@ -2313,9 +2362,9 @@ export default function PKBattleScreen({
 
               </View>
         </PKLiveKitRoom>
-      </View>
+      </LivexaGiftBoundaryView>
 
-      <View style={styles.supporterRankingRow}>
+      <LivexaGiftBoundaryView boundary="rank" style={styles.supporterRankingRow}>
         {/* PK_COMPACT_CENTER_REMATCH_V1 */}
         {verifiedPKState?.status === 'ended' &&
          !!pkCurrentUserId &&
@@ -2355,7 +2404,7 @@ export default function PKBattleScreen({
 
               return (
 
-                <Pressable key={`host-supporter-slot-${rank}`} style={[styles.supporterCircleSlot, { width: 30, height: 34, marginHorizontal: 0, marginLeft: rankingIndex === 0 ? 0 : -10, zIndex: 3 - rankingIndex }]}
+                <Pressable key={`host-supporter-slot-${rank}`} style={[styles.supporterCircleSlot, { width: 30, height: 34, marginHorizontal: 0, marginLeft: rankingIndex === 0 ? 0 : 3, zIndex: 3 - rankingIndex }]}
         disabled={!(typeof supporter?.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(supporter.id))}
         onPress={(event) => {
           event.stopPropagation();
@@ -2373,7 +2422,7 @@ export default function PKBattleScreen({
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: rank === 1 ? '#F7C94B' : rank === 2 ? '#FF70A6' : '#49A9FF',
+    borderColor: rank === 1 ? '#F7C94B' : rank === 2 ? '#C9D8E4' : '#C88A52',
     backgroundColor: 'rgba(12,16,24,0.78)',
   },
 ]}>
@@ -2409,6 +2458,13 @@ export default function PKBattleScreen({
 
 
 
+        {verifiedPKState?.status === 'active' && !battleEnded && liveKitRoomName && (
+          <LivexaSpeedChallengeCenter
+            key={verifiedPKState.match_id}
+            matchId={verifiedPKState.match_id}
+            leftIsHost={!pkSwapSides}
+          />
+        )}
         <View style={[styles.supporterTopThreeRight, { gap: 0, columnGap: 0, justifyContent: 'flex-end' }]}>
 
             {[0, 1, 2].map((index) => {
@@ -2419,7 +2475,7 @@ export default function PKBattleScreen({
 
               return (
 
-                <Pressable key={`opponent-supporter-slot-${rank}`} style={[styles.supporterCircleSlot, { width: 30, height: 34, marginHorizontal: 0, marginLeft: index === 0 ? 0 : -10, zIndex: 3 - index }]}
+                <Pressable key={`opponent-supporter-slot-${rank}`} style={[styles.supporterCircleSlot, { width: 30, height: 34, marginHorizontal: 0, marginLeft: index === 0 ? 0 : 3, zIndex: 3 - index }]}
         disabled={!(typeof supporter?.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(supporter.id))}
         onPress={(event) => {
           event.stopPropagation();
@@ -2437,7 +2493,7 @@ export default function PKBattleScreen({
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: rank === 1 ? '#F7C94B' : rank === 2 ? '#FF70A6' : '#49A9FF',
+    borderColor: rank === 1 ? '#F7C94B' : rank === 2 ? '#C9D8E4' : '#C88A52',
     backgroundColor: 'rgba(12,16,24,0.78)',
   },
 ]}>
@@ -2473,14 +2529,14 @@ export default function PKBattleScreen({
 
 
 
-      </View>
+      </LivexaGiftBoundaryView>
 
             
       {pkShowComments && liveComments.length > 0 &&
         (!giftRendererVisible || isUniversalCinematicGift(activeGift)) &&
         (!sharedGiftAnimationVisible || sharedCinematicGiftVisible) && (
 
-        <View style={styles.commentsArea}>
+        <LivexaGiftBoundaryView boundary="comments" style={styles.commentsArea}>
           <ScrollView
             ref={commentsScrollRef}
             style={styles.commentsScroll}
@@ -2523,7 +2579,7 @@ export default function PKBattleScreen({
               </View>
             ))}
           </ScrollView>
-        </View>
+        </LivexaGiftBoundaryView>
 
       )}
 
@@ -2693,6 +2749,7 @@ export default function PKBattleScreen({
       <SharedLiveGiftStudio
         onRechargePress={() => { setSharedGiftStudioVisible(false); setPkCoinsWalletVisible(true); }}
         visible={sharedGiftStudioVisible}
+        paidComboScope={liveKitRoomName && verifiedPKState?.status === 'active' && !battleEnded ? liveKitRoomName : null}
         onClose={() => setSharedGiftStudioVisible(false)}
         onSendComment={onSendComment}
         gifterLifetimeCoins={gifterLifetimeCoins}
@@ -3080,6 +3137,14 @@ export default function PKBattleScreen({
             }}>
               Interact
             </Text>
+             {EnhancePlatform.OS === 'android' && pkCanControlCamera && pkCameraMode === 'camera' && (
+               <Pressable
+                 onPress={() => { setPkInteractVisible(false); setPkEnhanceOpen(true); }}
+                 style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                 <Ionicons name="sparkles-outline" size={23} color="#19F45B" />
+                 <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>Enhance</Text>
+               </Pressable>
+             )}
              {/* PK_CAMERA_DP_SWITCH_V2 */}
              {pkCanControlCamera && (
                <Pressable
@@ -3140,6 +3205,7 @@ export default function PKBattleScreen({
           </View>
         </View>
       )}
+      <LivexaEnhanceSheet visible={pkEnhanceOpen && pkCanControlCamera && pkCameraMode === 'camera'} onClose={() => setPkEnhanceOpen(false)} />
       <WorldwideHostRankingModal
         visible={pkRankingVisible}
         onClose={() => setPkRankingVisible(false)}
@@ -3181,9 +3247,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(10,16,20,0.72)',
+    backgroundColor: 'rgba(5,29,28,0.88)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(89,224,185,0.48)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3203,9 +3269,9 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(5,10,13,0.70)',
+    backgroundColor: 'rgba(5,29,28,0.84)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.13)',
+    borderColor: 'rgba(89,224,185,0.32)',
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -3225,23 +3291,23 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(5,10,13,0.70)',
+    backgroundColor: 'rgba(5,29,28,0.84)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   metaRow: {
 
-    position: 'absolute', top: 91, left: 14, right: 14, zIndex: 35,
+    position: 'absolute', top: 76, left: 14, right: 14, zIndex: 35,
 
     flexDirection: 'row', justifyContent: 'space-between',
 
   },
 
   weeklyPill: {
-    minHeight: 34, paddingHorizontal: 11, borderRadius: 17,
-    backgroundColor: 'rgba(15,18,25,0.72)', borderWidth: 1,
+    minHeight: 22, height: 22, maxWidth: Math.max(64, width / 2 - 60), paddingHorizontal: 7, borderRadius: 11,
+    backgroundColor: 'rgba(5,29,38,0.86)', borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)', flexDirection: 'row',
-    alignItems: 'center', gap: 6,
+    alignItems: 'center', gap: 4,
     shadowColor: 'transparent', shadowOpacity: 0,
     shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 0,
   },
@@ -3255,10 +3321,11 @@ const styles = StyleSheet.create({
 
 
   metaPill: {
-    minHeight: 34, paddingHorizontal: 11, borderRadius: 17,
-    backgroundColor: 'rgba(15,18,25,0.72)', borderWidth: 1,
+    marginLeft: 'auto',
+    minHeight: 22, height: 22, maxWidth: Math.max(64, width / 2 - 60), paddingHorizontal: 7, borderRadius: 11,
+    backgroundColor: 'rgba(5,29,38,0.86)', borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)', flexDirection: 'row',
-    alignItems: 'center', gap: 6,
+    alignItems: 'center', gap: 4,
     shadowColor: 'transparent', shadowOpacity: 0,
     shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 0,
   },
@@ -3273,7 +3340,7 @@ const styles = StyleSheet.create({
 
     position: 'absolute', top: 124, left: 0, right: 0, height: 22,
 
-    borderRadius: 2, overflow: 'visible', backgroundColor: '#12BFE6',
+    borderRadius: 8, overflow: 'visible', backgroundColor: '#1769D5',
 
     flexDirection: 'row', zIndex: 30,
 
@@ -3283,7 +3350,7 @@ const styles = StyleSheet.create({
 
     position: 'absolute', left: 0, top: 0, bottom: 0,
 
-    backgroundColor: '#FF3030', borderTopLeftRadius: 2, borderBottomLeftRadius: 2,
+    backgroundColor: '#078C43', borderTopLeftRadius: 8, borderBottomLeftRadius: 8,
 
   },
 
@@ -3291,7 +3358,7 @@ const styles = StyleSheet.create({
 
     position: 'absolute', right: 0, top: 0, bottom: 0,
 
-    backgroundColor: '#22C55E', borderTopRightRadius: 2, borderBottomRightRadius: 2,
+    backgroundColor: '#1769D5', borderTopRightRadius: 8, borderBottomRightRadius: 8,
 
   },
 
@@ -3325,7 +3392,7 @@ const styles = StyleSheet.create({
 
     borderBottomLeftRadius: 13, borderBottomRightRadius: 13,
 
-    backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(4,24,20,0.88)', alignItems: 'center', justifyContent: 'center',
 
   },
 
@@ -3357,7 +3424,7 @@ const styles = StyleSheet.create({
 
   rightPanel: { borderRightWidth: 0, backgroundColor: '#0C0F17' },
 
-  leftTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,22,128,0.04)' },
+  leftTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,185,95,0.04)' },
 
 
 
@@ -3499,7 +3566,7 @@ const styles = StyleSheet.create({
 
     backgroundColor: 'rgba(25,31,42,0.92)',
 
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1, borderColor: 'rgba(89,224,185,0.48)',
 
     alignItems: 'center', justifyContent: 'center',
 
@@ -4131,229 +4198,3 @@ const styles = StyleSheet.create({
   bottomControlsWrap: { position: 'absolute', left: 8, right: 8, bottom: 18, zIndex: 60 },
 
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

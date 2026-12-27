@@ -1,9 +1,11 @@
+import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import React, { useEffect, useState } from 'react';
 import { Dimensions, Image, View, Pressable } from 'react-native';
 import LiveProfileBottomSheet from './LiveProfileBottomSheet';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabaseClient';
 import type { ViewerPKState } from './LiveKitTokenClient';
+import LivexaSpeedChallengeCenter from './LivexaSpeedChallengeCenter';
 
 // VIEWER_PK_TOP3_REAL_V1
 const { width } = Dimensions.get('window');
@@ -119,7 +121,7 @@ export default function ViewerPKTop3({
             style={{
               width: 30,
               height: 34,
-              marginLeft: visualIndex === 0 ? 0 : -10,
+              marginLeft: visualIndex === 0 ? 0 : 3,
               zIndex: 3 - index,
               justifyContent: 'center',
             }}
@@ -131,8 +133,8 @@ export default function ViewerPKTop3({
               borderWidth: 1.5,
               borderColor:
                 rank === 1 ? '#F7C94B' :
-                rank === 2 ? '#FF70A6' : '#49A9FF',
-              backgroundColor: 'rgba(12,16,24,0.78)',
+                rank === 2 ? '#C9D8E4' : '#C88A52',
+              backgroundColor: 'rgba(5,29,38,0.88)',
               overflow: 'hidden',
               alignItems: 'center',
               justifyContent: 'center',
@@ -164,7 +166,7 @@ export default function ViewerPKTop3({
 
   return (
     <>
-    <View
+    <LivexaGiftBoundaryView boundary="rank"
       pointerEvents="box-none"
       style={{
         position: 'absolute',
@@ -179,8 +181,9 @@ export default function ViewerPKTop3({
       }}
     >
       {renderSide(left, 'left')}
+      <LivexaSpeedChallengeCenter key={pk.matchId} matchId={pk.matchId} leftIsHost={primaryIsHost} />
       {renderSide(right, 'right')}
-    </View>
+    </LivexaGiftBoundaryView>
 
     <LiveProfileBottomSheet
       visible={mvpProfileUserId !== null}

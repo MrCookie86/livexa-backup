@@ -1,4 +1,4 @@
-﻿import { Share } from 'react-native';
+import { Share } from 'react-native';
 
 export async function shareActiveLive(roomName: string | null | undefined) {
   if (!roomName || !roomName.startsWith('live-social-')) {
@@ -8,8 +8,8 @@ export async function shareActiveLive(roomName: string | null | undefined) {
   const liveUrl = `livesocial://live/${encodeURIComponent(roomName)}`;
 
   return Share.share({
-    title: 'Watch my LIVE on Live Social',
-    message: `Join my LIVE on Live Social:\n${liveUrl}`,
+    title: 'Watch my LIVE on LIVEXA',
+    message: `Join my LIVE on LIVEXA:\n${liveUrl}`,
     url: liveUrl,
   });
 }

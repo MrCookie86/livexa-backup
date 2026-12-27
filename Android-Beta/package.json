@@ -1,62 +1,76 @@
 {
-  "name": "livesocial-new",
-  "version": "1.0.0",
-  "main": "index.ts",
-  "dependencies": {
-    "@config-plugins/react-native-webrtc": "15.0.2",
-    "@expo/vector-icons": "^15.1.1",
-    "@livekit/react-native": "^3.0.0",
-    "@livekit/react-native-expo-plugin": "1.1.0",
-    "@react-native-async-storage/async-storage": "2.2.0",
-    "@react-native-community/slider": "5.2.0",
-    "@shopify/react-native-skia": "2.6.2",
-    "@supabase/supabase-js": "^2.117.2",
-    "expo": "~57.0.32",
-    "expo-asset": "~57.0.21",
-    "expo-audio": "~57.0.5",
-    "expo-camera": "~57.0.6",
-    "expo-constants": "~57.0.25",
-    "expo-crypto": "~57.0.4",
-    "expo-dev-client": "~57.0.21",
-    "expo-device": "~57.0.2",
-    "expo-file-system": "~57.0.7",
-    "expo-font": "~57.0.4",
-    "expo-image": "~57.0.5",
-    "expo-image-picker": "~57.0.21",
-    "expo-notifications": "~57.0.26",
-    "expo-secure-store": "~57.0.4",
-    "expo-splash-screen": "~57.0.11",
-    "expo-status-bar": "~57.0.1",
-    "expo-video": "~57.0.5",
-    "expo-video-thumbnails": "~57.0.2",
-    "react": "19.2.3",
-    "react-native": "0.86.3",
-    "react-native-compressor": "2.0.6",
-    "react-native-lossless-trim": "^0.1.1",
-    "react-native-nitro-modules": "0.37.2",
-    "react-native-reanimated": "4.5.1",
-    "react-native-safe-area-context": "~5.7.0"
-  },
-  "devDependencies": {
-    "@types/react": "~19.2.2",
-    "supabase": "^3.1.0",
-    "typescript": "~6.0.3"
-  },
-  "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web",
-    "postinstall": "node scripts/livexa-video-filter-native.cjs"
-  },
-  "private": true,
-  "expo": {
-    "autolinking": {
-      "android": {
-        "buildFromSource": [
-          "expo-video"
-        ]
-      }
-    }
-  }
+    "name":  "livesocial-new",
+    "version":  "1.0.0",
+    "main":  "index.ts",
+    "dependencies":  {
+                         "@config-plugins/react-native-webrtc":  "15.0.2",
+                         "@dasimems/react-native-svga":  "0.1.6",
+                         "@expo/vector-icons":  "^15.1.1",
+                         "@livekit/react-native":  "^3.0.0",
+                         "@livekit/react-native-expo-plugin":  "1.1.0",
+                         "@react-native-async-storage/async-storage":  "2.2.0",
+                         "@react-native-community/slider":  "5.2.0",
+                         "@shopify/react-native-skia":  "2.6.2",
+                         "@supabase/supabase-js":  "^2.117.2",
+                         "expo":  "~57.0.32",
+                         "expo-asset":  "~57.0.21",
+                         "expo-audio":  "~57.0.5",
+                         "expo-camera":  "~57.0.6",
+                         "expo-constants":  "~57.0.25",
+                         "expo-crypto":  "~57.0.4",
+                         "expo-dev-client":  "~57.0.21",
+                         "expo-device":  "~57.0.2",
+                         "expo-file-system":  "~57.0.7",
+                         "expo-font":  "~57.0.4",
+                         "expo-image":  "~57.0.5",
+                         "expo-image-picker":  "~57.0.21",
+                         "expo-notifications":  "~57.0.26",
+                         "expo-secure-store":  "~57.0.4",
+                         "expo-splash-screen":  "~57.0.11",
+                         "expo-status-bar":  "~57.0.1",
+                         "expo-video":  "~57.0.5",
+                         "expo-video-thumbnails":  "~57.0.2",
+                         "lottie-react-native":  "7.3.8",
+                         "react":  "19.2.3",
+                         "react-native":  "0.86.3",
+                         "react-native-compressor":  "2.0.6",
+                         "react-native-lossless-trim":  "^0.1.1",
+                         "react-native-nitro-modules":  "0.37.2",
+                         "react-native-reanimated":  "4.5.1",
+                         "react-native-safe-area-context":  "~5.7.0"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "~19.2.2",
+                            "supabase":  "^3.1.0",
+                            "typescript":  "~6.0.3"
+                        },
+    "scripts":  {
+                    "start":  "expo start",
+                    "android":  "expo run:android",
+                    "ios":  "expo run:ios",
+                    "web":  "expo start --web",
+                    "postinstall":  "node scripts/livexa-video-filter-native.cjs && node scripts/livexa-svga-native.cjs"
+                },
+    "private":  true,
+    "expo":  {
+                 "autolinking":  {
+                                     "android":  {
+                                                     "buildFromSource":  [
+                                                                             "expo-video"
+                                                                         ]
+                                                 }
+                                 }
+             },
+    "overrides":  {
+                      "cross-spawn":  "7.1.2",
+                      "shell-quote":  "1.12.0",
+                      "ws@7":  "7.5.16",
+                      "ws@8":  "8.23.4",
+                      "glob@14":  "14.0.9",
+                      "minimatch@11":  "11.0.23",
+                      "node-forge@1":  "1.4.5",
+                      "semver@6":  "6.3.2",
+                      "semver@7":  "7.8.6",
+                      "terser@5":  "5.51.4"
+                  }
 }

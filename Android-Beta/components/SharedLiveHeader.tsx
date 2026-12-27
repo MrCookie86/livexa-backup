@@ -1,4 +1,4 @@
-﻿import RewardedAdButton from "./RewardedAdButton";
+import RewardedAdButton from "./RewardedAdButton";
 import { WATCH_EARN_DIAGNOSTIC_ENABLED } from "./WatchEarnDiagnosticFlag";
 import React from 'react';
 import {
@@ -35,6 +35,7 @@ export default function SharedLiveHeader({
   onClose,
   isHost,
 }: Props) {
+
   const handleClose = () => {
     if (!isHost) {
       onClose();
@@ -71,6 +72,7 @@ export default function SharedLiveHeader({
       </Pressable>
 
       <View style={styles.actions}>
+
         <View style={styles.pill}>
           <View style={styles.liveDot} />
           <Text style={styles.liveText}>LIVE</Text>
@@ -96,6 +98,7 @@ export default function SharedLiveHeader({
           <Ionicons name="close" size={23} color="#FFFFFF" />
         </Pressable>
       </View>
+
 
       {/* SHARED_LIVE_LIKES_V1 */}
       {likes !== null && (
@@ -149,9 +152,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(10,16,20,0.72)',
+    backgroundColor: 'rgba(5,29,28,0.88)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(89,224,185,0.48)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -164,7 +167,7 @@ const styles = StyleSheet.create({
   name: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     maxWidth: 105,
     flexShrink: 1,
     marginLeft: 8,
@@ -178,9 +181,9 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(5,10,13,0.70)',
+    backgroundColor: 'rgba(5,29,28,0.84)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.13)',
+    borderColor: 'rgba(89,224,185,0.32)',
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -206,12 +209,10 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(5,10,13,0.70)',
+    backgroundColor: 'rgba(5,29,28,0.84)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.13)',
+    borderColor: 'rgba(89,224,185,0.32)',
     alignItems: 'center',
     justifyContent: 'center',
   },
 });
-
-

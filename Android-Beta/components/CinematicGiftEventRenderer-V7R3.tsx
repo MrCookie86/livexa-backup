@@ -1,3 +1,6 @@
+import { prepareRemoteGiftAsset } from './RemoteVapCacheEngine';
+import { getCloudGift, resolveCloudGiftAsset } from './LivexaCloudGiftResolver';
+import { retainRemoteGiftAsset } from './RemoteVapCacheEngine';
 import { prepareRemoteGiftAudio } from './RemoteGiftAudioCacheEngine';
 import { Platform } from 'react-native';
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -47,6 +50,7 @@ type Props = {
   quantity?: number;
   onDismiss?: (reason?: 'gif-load-timeout') => void;
   onVisualReady?: () => void;
+  onCloudVapFallback?: () => void;
 };
 
 
@@ -74,12 +78,13 @@ const RARITY_META = {
   },
 } as const;
 
-export default function CinematicGiftEventRenderer({
+function CinematicGiftEventRendererCore({
   visible,
   gift,
   quantity = 1,
   onDismiss,
   onVisualReady,
+  onCloudVapFallback,
 }: Props) {
   const screen = useWindowDimensions();
   const overlayAvailable = useUniversalGiftOverlayAvailable();
@@ -116,7 +121,7 @@ export default function CinematicGiftEventRenderer({
   );
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false; let releaseAudioCache: (() => void) | undefined;
     // Keep sound prepared, but never start it before the visual timeline starts.
     let visualStarted = false;
     let audioPrepared = false;
@@ -190,7 +195,8 @@ export default function CinematicGiftEventRenderer({
             // REMOTE_GIFT_AUDIO_V1
             let soundSource = gift.assetSoundSource;
 
-            if (!soundSource && gift.remoteAsset?.audioUri) {
+            if (!cancelled && gift.remoteAsset?.audioUri) {
+              releaseAudioCache = retainRemoteGiftAsset(gift.id, gift.remoteAsset.version, "m4a");
               const localUri = await prepareRemoteGiftAudio(
                 gift.id,
                 gift.remoteAsset.version,
@@ -284,7 +290,7 @@ export default function CinematicGiftEventRenderer({
     void playGift();
 
     return () => {
-      cancelled = true;
+      cancelled = true; releaseAudioCache?.();
       gifTimerStartRef.current = null;
       if (gifWatchdogRef.current) {
         clearTimeout(gifWatchdogRef.current);
@@ -323,8 +329,7 @@ export default function CinematicGiftEventRenderer({
     !getVapGiftAsset(gift.id);
   // REMOTE_VAP_SOURCE_V1
   const vapAsset =
-    getVapGiftAsset(gift.id) ??
-    gift.remoteAsset?.animationUri;
+    gift.remoteAsset?.animationUri ?? getVapGiftAsset(gift.id);
 
   const useVap =
     Platform.OS === 'android' &&
@@ -421,6 +426,10 @@ export default function CinematicGiftEventRenderer({
               if (message === 'VAP startup timeout' && !gift.remoteAsset) {
                 ((globalThis as any).__LiveSocialVapFailedGifts ??= new Set<string>()).add(gift.id);
                 console.warn('[VAPProtection] Individual GIF fallback enabled:', gift.id);
+              }
+              if (onCloudVapFallback) {
+                onCloudVapFallback();
+                return;
               }
               setVapFailed(true);
             }}
@@ -882,3 +891,198 @@ unicornOverlay: {
 
 
 
+
+
+async function withGiftDeadline<T>(
+  task: Promise<T>,
+  milliseconds: number
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    return await Promise.race([
+      task,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Gift preparation timeout')),
+          milliseconds
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export default function CinematicGiftEventRenderer(props: Props) {
+  const { visible, gift } = props;
+
+  const [prepared, setPrepared] = React.useState<{
+    original: CinematicGiftPresentation;
+    presentation: CinematicGiftPresentation;
+    mode: 'mp4' | 'gif' | 'local';
+  } | null>(null);
+
+  const fallbackRequest = React.useRef<(() => void) | null>(null);
+
+  const cloud = gift ? getCloudGift(gift.id) : null;
+  const hasMp4 = Boolean(cloud?.assets.some(a => a.type === 'mp4'));
+  const hasGif = Boolean(cloud?.assets.some(a => a.type === 'gif'));
+  const useCloud = hasMp4 || hasGif;
+
+  React.useEffect(() => {
+    if (!visible || !gift || !cloud || !useCloud) return;
+
+    let cancelled = false;
+    let fallbackStarted = false;
+    let releaseGif: (() => void) | undefined;
+
+    const audioTask = withGiftDeadline(
+      resolveCloudGiftAsset(gift.id, 'm4a'),
+      5000
+    ).catch(() => null);
+
+    const showLocal = () => {
+      if (cancelled) return;
+
+      setPrepared({
+        original: gift,
+        presentation: gift,
+        mode: 'local',
+      });
+    };
+
+    const showGif = async () => {
+      if (cancelled || fallbackStarted) return;
+      fallbackStarted = true;
+
+      setPrepared(null);
+
+      if (!hasGif) {
+        showLocal();
+        return;
+      }
+
+      try {
+        const gifUri = await withGiftDeadline(
+          resolveCloudGiftAsset(gift.id, 'gif'),
+          8000
+        );
+
+        if (cancelled) return;
+        if (!gifUri) throw new Error('Missing cloud GIF');
+
+        releaseGif = retainRemoteGiftAsset(
+          gift.id, cloud.version, 'gif'
+        );
+
+        const localGif = await withGiftDeadline(
+          prepareRemoteGiftAsset(
+            gift.id, cloud.version, gifUri, 'gif'
+          ),
+          25000
+        );
+
+        const audioUri = await audioTask;
+
+        if (cancelled) return;
+
+        setPrepared({
+          original: gift,
+          mode: 'gif',
+          presentation: {
+            ...gift,
+            assetImageSource: { uri: localGif },
+            assetVideoSource: undefined,
+            remoteAsset: {
+              version: cloud.version,
+              animationUri: '',
+              audioUri,
+              thumbnailUri: gift.remoteAsset?.thumbnailUri ?? '',
+            },
+          },
+        });
+
+        console.log('[CloudGift] GIF_READY:', gift.id);
+      } catch (error) {
+        console.warn('[CloudGift] GIF unavailable:', gift.id, error);
+        showLocal();
+      }
+    };
+
+    fallbackRequest.current = () => {
+      void showGif();
+    };
+
+    const prepare = async () => {
+      if (!hasMp4 || Platform.OS !== 'android') {
+        await showGif();
+        return;
+      }
+
+      try {
+        const animationUri = await withGiftDeadline(
+          resolveCloudGiftAsset(gift.id, 'mp4'),
+          8000
+        );
+
+        const audioUri = await audioTask;
+
+        if (cancelled) return;
+        if (!animationUri) throw new Error('Missing cloud MP4');
+
+        if ((globalThis as any).__LiveSocialVapFailedGifts?.has(gift.id)) {
+          await showGif();
+          return;
+        }
+
+        setPrepared({
+          original: gift,
+          mode: 'mp4',
+          presentation: {
+            ...gift,
+            assetVideoSource: undefined,
+            remoteAsset: {
+              version: cloud.version,
+              animationUri,
+              audioUri,
+              thumbnailUri: gift.remoteAsset?.thumbnailUri ?? '',
+            },
+          },
+        });
+
+        console.log('[CloudGift] MP4_FIRST:', gift.id);
+      } catch {
+        await showGif();
+      }
+    };
+
+    void prepare();
+
+    return () => {
+      cancelled = true;
+      fallbackRequest.current = null;
+      releaseGif?.();
+      setPrepared(null);
+    };
+  }, [visible, gift, cloud, useCloud, hasMp4, hasGif]);
+
+  if (visible && gift && useCloud) {
+    if (prepared?.original !== gift) return null;
+
+    return (
+      <CinematicGiftEventRendererCore
+        key={`${gift.id}:${prepared.mode}`}
+        {...props}
+        gift={prepared.presentation}
+        onCloudVapFallback={
+          prepared.mode === 'mp4'
+            ? () => fallbackRequest.current?.()
+            : undefined
+        }
+      />
+    );
+  }
+
+  return <CinematicGiftEventRendererCore {...props} />;
+}

@@ -1,3 +1,4 @@
+import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import { getFollowStatus, performFollowAction } from './LivexaFollowRequestEngine';
 
 function confirmLivexaFollowCancellation(): Promise<boolean> {
@@ -91,7 +92,7 @@ export default function CoHostVideoStage({ hostId, opponentId, onOpenHostProfile
 
   const renderTapFeedback = (targetId: string) => targetId === primaryId ? (
     <Animated.View pointerEvents="none" style={{
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       alignItems: 'center', justifyContent: 'center', zIndex: 8,
       opacity: tapFeedback.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [0, 1, 0.85, 0] }),
       transform: [{ scale: tapFeedback.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.6, 1.15, 1] }) }],
@@ -354,7 +355,7 @@ export default function CoHostVideoStage({ hostId, opponentId, onOpenHostProfile
 
   // COHOST_FOLLOW_TOUCH_FIX_V1
   return (
-    <View style={styles.stage}>
+    <LivexaGiftBoundaryView boundary="camera" style={styles.stage}>
       <View style={styles.panel}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {renderHostMedia(leftTrack, leftId)}
@@ -405,7 +406,7 @@ export default function CoHostVideoStage({ hostId, opponentId, onOpenHostProfile
           />
         )}
       </View>
-    </View>
+    </LivexaGiftBoundaryView>
   );
 }
 

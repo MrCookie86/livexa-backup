@@ -180,10 +180,12 @@ export default function StoryInboxRow({
  const open=(g:Group)=>{const active=g.stories.filter(x=>Date.parse(x.expires_at)>Date.now());if(!active.length){if(g.profile.id===profile?.id)onCreate();else void load();return;}setPlaylist(active);setViewerProfile(g.profile);const start=g.profile.id===profile?.id?active[0]:active.find(x=>!seen.has(x.id))??active[0];select(start.id);};
  const next=useCallback(()=>{const following=playlist.slice(index+1).find(x=>Date.parse(x.expires_at)>Date.now());if(following)select(following.id);else close();},[index,playlist,select,close]);
  useEffect(()=>{
-    if(!storyForeground||!current||!loaded||!profile?.id){
+    if(!storyForeground||!current||!profile?.id){
       preparedStory.current=null;
       return;
     }
+
+    if(!loaded)return;
 
     const upcoming=playlist.slice(index+1).find(
       x=>Date.parse(x.expires_at)>Date.now()

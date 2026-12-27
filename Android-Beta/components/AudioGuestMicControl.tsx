@@ -29,6 +29,8 @@ export default function AudioGuestMicControl() {
 
   const toggleMic = async () => {
     if (busy) return;
+    if (!participant.isMicrophoneEnabled &&
+        (room.state !== 'connected' || participant.permissions?.canPublish !== true)) return;
 
     setBusy(true);
 

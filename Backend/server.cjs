@@ -54,13 +54,11 @@ const livekitRoomService = new RoomServiceClient(
   process.env.LIVEKIT_API_KEY,
   process.env.LIVEKIT_API_SECRET
 );
-const livexaLivePresence = process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true'
-  ? require('./cloud-presence-client.cjs').createPresenceClient()
-  : createLivePresence({
-      admin: supabaseAdmin, roomService: livekitRoomService,
-      resolveBinding: livexaResolveParticipantSession,
-      isPreview: livexaIsPreviewIdentity
-    });
+const livexaLivePresence = createLivePresence({
+  admin: supabaseAdmin, roomService: livekitRoomService,
+  resolveBinding: livexaResolveParticipantSession,
+  isPreview: livexaIsPreviewIdentity
+});
 const sendJSON = (res, status, data) => {
   res.writeHead(status, {
     'Content-Type': 'application/json',
@@ -109,15 +107,7 @@ const handleRewardedAdSSV =
 
 let livexaDeviceVerification = null;
 
-async function getLivexaDeviceVerification() {
-
-  if (process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true') {
-    const {createConfiguredMessaging}=require('./cloud-firebase.cjs');
-    const messaging=createConfiguredMessaging();
-    // Verify OAuth before creating a device challenge in the database.
-    await messaging.getAccessToken();
-    return require('./push-device-verification.cjs').createPushDeviceVerification(supabaseAdmin,messaging);
-  }
+function getLivexaDeviceVerification() {
 
   if (livexaDeviceVerification) {
     return livexaDeviceVerification;
@@ -316,7 +306,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const verification =
-        await getLivexaDeviceVerification();
+        getLivexaDeviceVerification();
 
       const result =
         await verification.requestChallenge({
@@ -2242,16 +2232,10 @@ const server = http.createServer(async (req, res) => {
 
     // CLIVE03: prevent a new publisher token racing normal disconnect closure.
     if (isPrimaryPublisher && !isPreview) {
-      if (process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true') {
-        if (!await livexaLivePresence.reservePublisher(authData.user.id)) {
-          return sendJSON(res, 409, { error: 'Previous LIVE is closing; please retry' });
-        }
-      } else {
-        if (livexaLivePresence.isClosing(authData.user.id)) {
-          return sendJSON(res, 409, { error: 'Previous LIVE is closing; please retry' });
-        }
-        livexaLivePresence.notePublisherToken(authData.user.id);
+      if (livexaLivePresence.isClosing(authData.user.id)) {
+        return sendJSON(res, 409, { error: 'Previous LIVE is closing; please retry' });
       }
+      livexaLivePresence.notePublisherToken(authData.user.id);
       const { data: currentRoom, error: currentRoomError } = await supabaseAdmin
         .from('live_rooms').select('id').eq('id',room.id)
         .eq('status','active').is('ended_at',null).maybeSingle();
@@ -2602,19 +2586,19 @@ function stopLivexaRewardWorker() {
     return livexaRewardTask || Promise.resolve();
 }
 
-if (process.env.LIVEXA_CLOUDFLARE_RUNTIME !== 'true') { server.once('listening', startLivexaRewardWorker); }
+server.once('listening', startLivexaRewardWorker);
 
 server.once('close', () => {
     void stopLivexaRewardWorker().catch(() => {});
 });
 
-if (process.env.LIVEXA_CLOUDFLARE_RUNTIME !== 'true') { server.once('listening', startLivexaLiveSessionMonitor); }
+server.once('listening', startLivexaLiveSessionMonitor);
 
 server.once('close', () => {
     void stopLivexaLiveSessionMonitor().catch(() => {});
 });
 
-if (process.env.LIVEXA_CLOUDFLARE_RUNTIME !== 'true') { server.once('listening', startLivexaPushWorker); }
+server.once('listening', startLivexaPushWorker);
 
 server.once('close', () => {
 
@@ -2675,22 +2659,17 @@ async function shutdownLivexaServer(signal) {
     }
 }
 
-if (process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true') {
-  // Cloudflare virtual port, no OS listener or process signal hooks.
-  server.listen(port);
-} else {
-  process.once("SIGINT", () => {
-      void shutdownLivexaServer("SIGINT");
-  });
+process.once("SIGINT", () => {
+    void shutdownLivexaServer("SIGINT");
+});
 
-  process.once("SIGTERM", () => {
-      void shutdownLivexaServer("SIGTERM");
-  });
+process.once("SIGTERM", () => {
+    void shutdownLivexaServer("SIGTERM");
+});
 
-  server.listen(port, '0.0.0.0', () => {
-    console.log(`LiveKit Token API listening on port ${port}`);
-  });
-}
+server.listen(port, '0.0.0.0', () => {
+  console.log(`LiveKit Token API listening on port ${port}`);
+});
 
 // LIVEXA_CENTRAL_SESSION_GUARD_V1
 // LIVEXA_AUXILIARY_POLICY_GUARD_V1

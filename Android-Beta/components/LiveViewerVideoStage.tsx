@@ -1,7 +1,7 @@
 // LIVEXA_ANDROID_IDENTITY_COMPATIBILITY_V1
 import { matchesLiveAccount } from './LivexaLiveIdentity';
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet, ActivityIndicator } from 'react-native';
 import { useTracks, VideoTrack } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 
@@ -16,25 +16,12 @@ export default function LiveViewerVideoStage({ hostId, avatarUrl }: Props) {
     { onlySubscribed: false }
   );
 
-  React.useEffect(() => {
-    console.log('[VIEWER_CAMERA_TRACKS]', tracks.map(t => ({
-      identity: t.participant?.identity,
-      source: t.source,
-      subscribed: t.publication?.isSubscribed,
-      hasTrack: !!t.publication?.track
-    })));
-  }, [tracks]);
   const hostTrack =
     tracks.find(
       track =>
         track.source === Track.Source.Camera &&
         !track.participant?.isLocal &&
         matchesLiveAccount(track.participant?.identity, hostId)
-    ) ??
-    tracks.find(
-      track =>
-        track.source === Track.Source.Camera &&
-        !track.participant?.isLocal
     );
 
   // VIEWER_VIDEO_QUALITY_V1
@@ -80,17 +67,14 @@ export default function LiveViewerVideoStage({ hostId, avatarUrl }: Props) {
           style={StyleSheet.absoluteFill}
         />
       ) : (
-        avatarUrl ? (
-          <Image
-            source={{ uri: avatarUrl }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          />
-        ) : (
+        <>
+          {avatarUrl ? <Image source={{ uri: avatarUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
           <View style={styles.avatarFallback}>
-            <Text style={styles.message}>Camera off</Text>
+            {hostTrack?.publication?.isMuted
+              ? <Text style={styles.message}>Camera off</Text>
+              : <ActivityIndicator color="#19F45B" size="small" accessibilityLabel="Waiting for LIVE video" />}
           </View>
-        )
+        </>
       )}
     </View>
   );

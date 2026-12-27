@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -129,7 +129,7 @@ export default function LiveBottomControls({
           flex: 1,
           height: 44,
           borderRadius: 22,
-          backgroundColor: 'rgba(25,26,32,0.78)',
+          backgroundColor: 'rgba(5,29,28,0.86)',
           borderWidth: 1,
           borderColor: 'rgba(255,255,255,0.12)',
           paddingLeft: 14,
@@ -173,7 +173,7 @@ export default function LiveBottomControls({
 
       <Pressable
         onPress={onGift}
-        style={{ display: (hideGifts || hideRoseGift) ? 'none' : 'flex', width: 42, alignItems: 'center', justifyContent: 'center' }}
+        style={{ display: (hideGifts || hideRoseGift) ? 'none' : 'flex', width: 42, height: 44, borderRadius: 14, backgroundColor: '#087D59', borderWidth: 1, borderColor: '#48D6A0', alignItems: 'center', justifyContent: 'center' }}
       >
         <Text style={{ fontSize: 23, lineHeight: 27 }}>
           {String.fromCodePoint(0x1F381)}
@@ -228,7 +228,7 @@ export default function LiveBottomControls({
 
           <View
             style={{
-              backgroundColor: 'rgba(20,22,31,0.98)',
+              backgroundColor: 'rgba(7,29,31,0.98)',
               paddingHorizontal: 16,
               paddingTop: viewerKeyboardMode ? 8 : 14,
               paddingBottom: viewerKeyboardMode ? (Platform.OS === 'android' ? 36 : 12) : (Platform.OS === 'android' ? 36 : 24),
@@ -260,7 +260,7 @@ export default function LiveBottomControls({
               style={{
                 minHeight: 54,
                 borderRadius: 18,
-                backgroundColor: '#252936',
+                backgroundColor: '#123436',
                 borderWidth: 1,
                 borderColor: 'rgba(255,255,255,0.14)',
                 flexDirection: 'row',

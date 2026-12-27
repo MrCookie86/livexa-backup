@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 
 const TARGET_BITRATE = 2200000;
 const MAX_DIMENSION = 1280;
@@ -11,27 +11,61 @@ export type LivexaCompressionResult = {
   outputBytes: number;
 };
 
+function safeTemporaryFile(
+  candidate: string,
+  original: string
+): File | null {
+  try {
+    const file = new File(candidate);
+    const source = new File(original);
+
+    if (file.uri === source.uri) return null;
+
+    const cacheRoot = Paths.cache.uri.replace(/\/+$/, '') + '/';
+
+    if (!file.uri.startsWith(cacheRoot)) return null;
+
+    const relative = decodeURIComponent(
+      file.uri.slice(cacheRoot.length)
+    );
+
+    if (
+      !relative ||
+      relative.includes('\\') ||
+      relative.split('/').some(
+        part => part === '..' || part === '.'
+      )
+    ) return null;
+
+    return file;
+  } catch {
+    return null;
+  }
+}
+
 export async function prepareLivexaVideo(
   uri: string,
   onProgress?: (progress: number) => void
 ): Promise<LivexaCompressionResult> {
-  const original = new File(uri);
-  const originalBytes = original.size ?? 0;
+  let originalBytes = 0;
+  let temporary: File | null = null;
 
-  const unchanged = {
+  const unchanged = (): LivexaCompressionResult => ({
     uri,
     compressed: false,
     originalBytes,
     outputBytes: originalBytes,
-  };
-
-  if (Platform.OS !== 'android' || originalBytes <= 0) {
-    return unchanged;
-  }
-
-  let outputUri: string | null = null;
+  });
 
   try {
+    const original = new File(uri);
+    originalBytes = original.size ?? 0;
+
+    if (
+      Platform.OS !== 'android' ||
+      originalBytes <= 0
+    ) return unchanged();
+
     const { Video, getVideoMetaData } =
       await import('react-native-compressor');
 
@@ -44,20 +78,16 @@ export async function prepareLivexaVideo(
       !Number.isFinite(duration) || duration <= 0 ||
       !Number.isFinite(width) || width <= 0 ||
       !Number.isFinite(height) || height <= 0
-    ) {
-      return unchanged;
-    }
+    ) return unchanged();
 
     const estimatedBitrate = originalBytes * 8 / duration;
 
     if (
       Math.max(width, height) <= MAX_DIMENSION &&
       estimatedBitrate <= TARGET_BITRATE * 1.15
-    ) {
-      return unchanged;
-    }
+    ) return unchanged();
 
-    outputUri = await Video.compress(
+    const outputUri = await Video.compress(
       uri,
       {
         compressionMethod: 'manual',
@@ -65,38 +95,63 @@ export async function prepareLivexaVideo(
         maxSize: MAX_DIMENSION,
         minimumFileSizeForCompress: 0,
         preserveMetadata: false,
+        stripAudio: false,
       },
       onProgress
     );
 
-    if (!outputUri || outputUri === uri) {
-      return unchanged;
-    }
+    if (!outputUri) return unchanged();
 
-    const output = new File(outputUri);
-    const outputBytes = output.size ?? 0;
+    temporary = safeTemporaryFile(outputUri, uri);
 
-    if (outputBytes <= 0 || outputBytes >= originalBytes * 0.95) {
-      if (output.exists) output.delete();
-      return unchanged;
-    }
+    if (!temporary) return unchanged();
 
-    return {
-      uri: outputUri,
+    const outputBytes = temporary.size ?? 0;
+
+    if (
+      outputBytes <= 0 ||
+      outputBytes >= originalBytes * 0.95 ||
+      !temporary.uri.toLowerCase().endsWith('.mp4')
+    ) return unchanged();
+
+    const verified = await getVideoMetaData(temporary.uri);
+    const outputDuration = Number(verified.duration);
+    const outputWidth = Number(verified.width);
+    const outputHeight = Number(verified.height);
+
+    const durationTolerance = Math.min(
+      0.5,
+      Math.max(0.1, duration * 0.01)
+    );
+
+    if (
+      !Number.isFinite(outputDuration) ||
+      outputDuration <= 0 ||
+      Math.abs(outputDuration - duration) > durationTolerance ||
+      !Number.isFinite(outputWidth) || outputWidth <= 0 ||
+      !Number.isFinite(outputHeight) || outputHeight <= 0 ||
+      Math.max(outputWidth, outputHeight) > MAX_DIMENSION ||
+      String(verified.extension).toLowerCase() !== 'mp4'
+    ) return unchanged();
+
+    const result: LivexaCompressionResult = {
+      uri: temporary.uri,
       compressed: true,
       originalBytes,
       outputBytes,
     };
+
+    temporary = null;
+    return result;
   } catch (error) {
-    if (outputUri && outputUri !== uri) {
+    console.warn('[VIDEO_COMPRESSION] Original retained', error);
+    return unchanged();
+  } finally {
+    if (temporary) {
       try {
-        const temporary = new File(outputUri);
         if (temporary.exists) temporary.delete();
       } catch {}
     }
-
-    console.warn('[VIDEO_COMPRESSION] Original retained', error);
-    return unchanged;
   }
 }
 
@@ -107,7 +162,13 @@ export function cleanupLivexaCompressedVideo(
 
   try {
     const temporary = new File(result.uri);
-    if (temporary.exists) temporary.delete();
+    const cacheRoot = Paths.cache.uri.replace(/\/+$/, '') + '/';
+
+    if (
+      temporary.uri.startsWith(cacheRoot) &&
+      temporary.uri.toLowerCase().endsWith('.mp4') &&
+      temporary.exists
+    ) temporary.delete();
   } catch (error) {
     console.warn('[VIDEO_COMPRESSION] Cleanup failed', error);
   }

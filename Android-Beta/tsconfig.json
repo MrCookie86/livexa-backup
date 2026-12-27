@@ -15,6 +15,16 @@
                     "**/*-backups/**",
                     "**/*.before-*.tsx",
                     "**/*.before-*.ts",
-                    "**/*.backup.ts"
+                    "**/*.backup.ts",
+                    "_viewer_pk_safe_checkpoint/**",
+                    "backup-gift-studio-20261019-223823/**",
+                    "GiftStudio-before-20261019-012916/**",
+                    "GiftStudio-rollback-safety-20261019-134151/**",
+                    "LiveSocial-Universal-GIF-Engine-v1/**",
+                    "LiveSocial-InboxScreen (1).tsx",
+                    "PKBattleScreen.ast-diagnostic-backup.tsx",
+                    "PKBattleScreen.current-before-ab-test.tsx",
+                    "components/CinematicGiftEventRenderer-V7R2.tsx",
+                    "components/SfuLiveRoom.tsx"
                 ]
 }

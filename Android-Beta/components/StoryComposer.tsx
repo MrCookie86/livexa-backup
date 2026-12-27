@@ -79,7 +79,7 @@ export default function StoryComposer({onClose,onPublished,onPostMode,onLive,ava
      outputBytes:prepared.outputBytes
    });
  }
- const response=await fetch(uploadUri);if(!response.ok)throw Error('Cannot read media.');const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>LIMIT)throw Error('Invalid media size. Maximum 50 MiB.');const path=`${uid}/${randomUUID()}/story.${ext}`;pending.current={path,user:uid,uploaded:false};const result=await supabase.storage.from('livexa-stories').upload(path,bytes,{contentType:types[ext],upsert:false});if(result.error){pending.current=null;throw result.error;}pending.current.uploaded=true;
+ const response=await fetch(uploadUri);if(!response.ok)throw Error('Cannot read media.');const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>LIMIT)throw Error('Invalid media size. Maximum 50 MiB.');const path=`${uid}/${randomUUID()}/story.${ext}`;pending.current={path,user:uid,uploaded:false};try{if(video){const {uploadLivexaVideo}=await import('./LivexaResumableVideoUpload');await uploadLivexaVideo('livexa-stories',path,bytes,types[ext],uid);}else{const result=await supabase.storage.from('livexa-stories').upload(path,bytes,{contentType:types[ext],upsert:false});if(result.error)throw result.error;}}catch(e){pending.current=null;throw e;}pending.current.uploaded=true;
  }finally{
    if(prepared&&cleanup)cleanup(prepared);
  }

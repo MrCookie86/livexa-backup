@@ -16,6 +16,20 @@ type Pending = GloveSelection & {requestId:string;giftId:string;quantity:number}
 const scopeKey = (s:GloveScope|null) => s ? [s.matchId,s.originRoomName,s.streamRoomName,s.creatorId].join('|') : '';
 const storageKey = (uid:string) => 'livexa:pu06:pending:'+uid;
 type GloveEffectValue={id:string;kind:'activate'|'hit';points?:number};
+// POWER03: only a committed server deadline; no opponent activation ID or payment data.
+function readOpponentDeadline(data:any,started:number):number {
+  const duration=Date.parse(data?.opponentExpiresAt)-Date.parse(data?.serverNow);
+  if(!Number.isFinite(duration)||duration<=0)return 0;
+  const remaining=Math.max(0,Math.min(30000,duration)-Math.max(0,Date.now()-started));
+  return remaining>0?Date.now()+remaining:0;
+}
+const gloveHeaderStyle={position:'absolute' as const,top:100,left:12,right:12,height:22,zIndex:65,flexDirection:'row' as const,justifyContent:'space-between' as const,alignItems:'center' as const};
+function OpponentGloveBadge({seconds}:{seconds:number}){
+  return seconds>0?<View pointerEvents="none" accessibilityLabel={'Opponent Boosting Glove '+seconds+' seconds'} style={{flexDirection:'row',alignItems:'center',gap:3,paddingHorizontal:6,height:22,borderRadius:11,borderWidth:1,borderColor:'#7199E1',backgroundColor:'#14283E'}}>
+    <Image source={GLOVE_ICON} style={{width:18,height:18}}/><Text style={{color:'#D5E5FF',fontSize:10,fontWeight:'800'}}>{seconds}s</Text>
+  </View>:null;
+}
+
 // The API only returns recent confirmed, non-voided hits. Never infer from scores.
 function admitHits(value:unknown,seen:Set<string>,animate:boolean):GloveEffectValue|null{
   if(!Array.isArray(value))return null;
@@ -62,6 +76,7 @@ export function usePU06Glove(scope:GloveScope|null){
   const key=scopeKey(scope);
   const current=useRef(key); current.current=key;
   const [active,setActive]=useState<GloveSelection|null>(null);
+  const [opponent,setOpponent]=useState<{key:string;deadline:number}|null>(null);
   const ref=useRef<GloveSelection|null>(null);
   const [busy,setBusy]=useState(false);
   const [now,setNow]=useState(Date.now);
@@ -71,6 +86,7 @@ export function usePU06Glove(scope:GloveScope|null){
   const epoch=useRef(0);
   const install=(data:any,uid:string,s:GloveScope,started:number,animate:boolean)=>{
     if(current.current!==scopeKey(s)||AppState.currentState!=='active')return;
+    if(Object.prototype.hasOwnProperty.call(data??{},'opponentExpiresAt'))setOpponent({key:scopeKey(s),deadline:readOpponentDeadline(data,started)});
     const hit=admitHits(data?.hits,seenHits.current,animate);
     if(hit)setEffect(hit);
     if(data?.activationId===null&&data?.expiresAt===null){ref.current=null;setActive(null);return;}
@@ -86,7 +102,7 @@ export function usePU06Glove(scope:GloveScope|null){
   useEffect(()=>{
     let stopped=false,polling=false;
     let first=true;
-    const clear=()=>{epoch.current++;ref.current=null;setActive(null);setEffect(null);};
+    const clear=()=>{epoch.current++;ref.current=null;setActive(null);setEffect(null);setOpponent(null);};
     clear();seen.current=null;seenHits.current.clear();
     if(!scope)return;
     const refresh=async()=>{
@@ -95,7 +111,7 @@ export function usePU06Glove(scope:GloveScope|null){
       try{
         const r=await postPU06Glove('state',scope);
         if(!stopped&&epoch.current===e){install(r.data,r.uid,scope,started,!first);first=false;}
-      }catch{if(!stopped&&epoch.current===e){ref.current=null;setActive(null);}}
+      }catch{if(!stopped&&epoch.current===e){ref.current=null;setActive(null);setOpponent(null);setEffect(null);}}
       finally{polling=false;}
     };
     const auth=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){clear();first=true;}});
@@ -155,16 +171,21 @@ export function usePU06Glove(scope:GloveScope|null){
     }finally{paymentBusy=false;}
   };
   const visible=active&&scopeKey(active)===key&&active.deadline>now?active:null;
-  return {active:visible,busy,activate,send,recover,effect,clearEffect:(id:string)=>setEffect(v=>v?.id===id?null:v),seconds:visible?Math.ceil((visible.deadline-now)/1000):0};
+  const opponentSeconds=opponent?.key===key?Math.max(0,Math.ceil((opponent.deadline-now)/1000)):0;
+  return {active:visible,opponentSeconds,busy,activate,send,recover,effect,clearEffect:(id:string)=>setEffect(v=>v?.id===id?null:v),seconds:visible?Math.ceil((visible.deadline-now)/1000):0};
 }
 export function PU06GloveHeader({glove,onOpen,studioOpen}:{glove:ReturnType<typeof usePU06Glove>;onOpen:(selection:GloveSelection)=>void;studioOpen:boolean}){
   const e=glove.effect;
   useEffect(()=>{if(!e||studioOpen)return;const t=setTimeout(()=>glove.clearEffect(e.id),e.kind==='activate'?5000:2200);return()=>clearTimeout(t);},[e?.id,studioOpen]);
-  return <View pointerEvents="box-none" style={{position:'absolute',top:96,left:12,right:12,alignItems:'center',zIndex:65}}>
-    {glove.active&&<Pressable accessibilityRole="button" accessibilityLabel={'Boosting Glove '+glove.seconds+' seconds. Open boost gifts'} onPress={()=>glove.active&&onOpen(glove.active)} style={{flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:7,height:24,borderRadius:12,borderWidth:1,borderColor:'#D9B75D',backgroundColor:'#142D24'}}>
-      <Image source={GLOVE_ICON} style={{width:22,height:22}}/><Text style={{color:'#F8DB91',fontSize:10,fontWeight:'900'}}>BOOST {glove.seconds}s</Text>
+  if(!glove.active&&!glove.opponentSeconds&&(!e||studioOpen))return null;
+  return <View pointerEvents="box-none" style={gloveHeaderStyle}>
+    <View pointerEvents="box-none">
+    {glove.active&&<Pressable accessibilityRole="button" accessibilityLabel={'Boosting Glove '+glove.seconds+' seconds. Open boost gifts'} onPress={()=>glove.active&&onOpen(glove.active)} style={{flexDirection:'row',alignItems:'center',gap:3,paddingHorizontal:6,height:22,borderRadius:11,borderWidth:1,borderColor:'#D9B75D',backgroundColor:'#142D24'}}>
+      <Image source={GLOVE_ICON} style={{width:18,height:18}}/><Text style={{color:'#F8DB91',fontSize:10,fontWeight:'900'}}>{glove.seconds}s</Text>
     </Pressable>}
-    {e&&!studioOpen&&<View pointerEvents="none" style={{position:'absolute',top:30,width:176,height:100,alignItems:'center',justifyContent:'center'}}>
+    </View>
+    <OpponentGloveBadge seconds={glove.opponentSeconds}/>
+    {e&&!studioOpen&&<View pointerEvents="none" style={{position:'absolute',top:24,left:0,width:118,height:70,alignItems:'center',justifyContent:'center'}}>
       {e.kind==='activate'?<LiveSocialVapPlayer key={e.id} source={VAP} onStarted={()=>{}} onCompleted={()=>glove.clearEffect(e.id)} onError={()=>glove.clearEffect(e.id)}/>:<PU07Hit key={e.id} points={e.points}/>}
     </View>}
   </View>;
@@ -190,13 +211,14 @@ function PU07Hit({points}:{points?:number}){
 // Host only: no activation, gift selection, payment, or direct database RPC.
 export function PU07HostGlove({matchId,streamRoomName,uid,studioOpen}:{matchId:string;streamRoomName:string;uid:string;studioOpen:boolean}){
   const [deadline,setDeadline]=useState(0);
+  const [opponentDeadline,setOpponentDeadline]=useState(0);
   const [now,setNow]=useState(Date.now);
   const [effect,setEffect]=useState<GloveEffectValue|null>(null);
   useEffect(()=>{
     let disposed=false,busy=false,generation=0,first=true;
     let lastActivation:string|null=null;
     const hits=new Set<string>();
-    const clear=()=>{generation++;setDeadline(0);setEffect(null);first=true;};
+    const clear=()=>{generation++;setDeadline(0);setOpponentDeadline(0);setEffect(null);first=true;};
     const refresh=async()=>{
       if(disposed||busy||AppState.currentState!=='active')return;
       busy=true;const g=generation;const started=Date.now();
@@ -208,12 +230,13 @@ export function PU07HostGlove({matchId,streamRoomName,uid,studioOpen}:{matchId:s
         const active=UUID.test(v?.activationId||'')&&Number.isFinite(duration)&&duration>0;
         const remaining=active?Math.max(0,Math.min(30000,duration)-(Date.now()-started)):0;
         setNow(Date.now());setDeadline(remaining>0?Date.now()+remaining:0);
+        setOpponentDeadline(readOpponentDeadline(v,started));
         const hit=admitHits(v?.hits,hits,!first);
         if(hit)setEffect(hit);
         else if(remaining>0&&v.activationId!==lastActivation&&!first)setEffect({id:v.activationId,kind:'activate'});
         if(remaining>0)lastActivation=v.activationId;
         first=false;
-      }catch{if(!disposed&&generation===g){setDeadline(0);setEffect(null);}}
+      }catch{if(!disposed&&generation===g){setDeadline(0);setOpponentDeadline(0);setEffect(null);}}
       finally{busy=false;}
     };
     const auth=supabase.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN')clear();});
@@ -230,11 +253,16 @@ export function PU07HostGlove({matchId,streamRoomName,uid,studioOpen}:{matchId:s
     return()=>clearTimeout(timer);
   },[effect?.id,studioOpen]);
   const seconds=Math.max(0,Math.ceil((deadline-now)/1000));
-  return <View pointerEvents="none" style={{position:'absolute',top:96,left:12,right:12,alignItems:'center',zIndex:65}}>
-    {seconds>0&&<View accessibilityLabel={'Boosting Glove '+seconds+' seconds'} style={{flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:7,height:24,borderRadius:12,borderWidth:1,borderColor:'#D9B75D',backgroundColor:'#142D24'}}>
-      <Image source={GLOVE_ICON} style={{width:22,height:22}}/><Text style={{color:'#F8DB91',fontSize:10,fontWeight:'900'}}>BOOST {seconds}s</Text>
+  const opponentSeconds=Math.max(0,Math.ceil((opponentDeadline-now)/1000));
+  if(!seconds&&!opponentSeconds&&(!effect||studioOpen))return null;
+  return <View pointerEvents="none" style={gloveHeaderStyle}>
+    <View>
+    {seconds>0&&<View accessibilityLabel={'Boosting Glove '+seconds+' seconds'} style={{flexDirection:'row',alignItems:'center',gap:3,paddingHorizontal:6,height:22,borderRadius:11,borderWidth:1,borderColor:'#D9B75D',backgroundColor:'#142D24'}}>
+      <Image source={GLOVE_ICON} style={{width:18,height:18}}/><Text style={{color:'#F8DB91',fontSize:10,fontWeight:'900'}}>{seconds}s</Text>
     </View>}
-    {effect&&!studioOpen&&<View pointerEvents="none" style={{position:'absolute',top:30,width:176,height:100,alignItems:'center',justifyContent:'center'}}>
+    </View>
+    <OpponentGloveBadge seconds={opponentSeconds}/>
+    {effect&&!studioOpen&&<View pointerEvents="none" style={{position:'absolute',top:24,left:0,width:118,height:70,alignItems:'center',justifyContent:'center'}}>
       {effect.kind==='activate'?<LiveSocialVapPlayer key={effect.id} source={VAP} onStarted={()=>{}} onCompleted={()=>clearEffect(effect.id)} onError={()=>clearEffect(effect.id)}/>:<PU07Hit key={effect.id} points={effect.points}/>}
     </View>}
   </View>;

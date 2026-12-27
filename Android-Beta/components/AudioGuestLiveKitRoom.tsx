@@ -1,48 +1,21 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { AudioSession, LiveKitRoom } from '@livekit/react-native';
-import {
-  getLiveKitConnection,
-  type LiveKitConnection,
-} from './LiveKitTokenClient';
+import LivexaLiveBandwidthBridge from './LivexaLiveBandwidthBridge';
+import { useLivexaLiveRecovery } from './useLivexaLiveRecovery';
+import LivexaLiveRecoveryBridge from './LivexaLiveRecoveryBridge';
 
 type Props = {
   roomName: string;
   children: React.ReactNode;
 };
 
-export default function AudioGuestLiveKitRoom({
-  roomName,
-  children,
-}: Props) {
-  const [connection, setConnection] =
-    useState<LiveKitConnection | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let mounted = true;
-
-    setConnection(null);
-    setError('');
-
-    getLiveKitConnection(roomName)
-      .then(result => {
-        if (result.role !== 'guest') {
-          throw new Error('Audio Guest permission required');
-        }
-
-        if (mounted) setConnection(result);
-      })
-      .catch(err => {
-        if (mounted) {
-          setError(err?.message || 'Unable to join audio guest room');
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [roomName]);
+export default function AudioGuestLiveKitRoom(props: Props) {
+  return <ScopedAudioGuestLiveKitRoom key={props.roomName} {...props} />;
+}
+function ScopedAudioGuestLiveKitRoom({ roomName, children }: Props) {
+  const recovery = useLivexaLiveRecovery({ roomName, expectedRole: 'guest' });
+  const { connection, status, error, attempt } = recovery;
 
   useEffect(() => {
     void AudioSession.startAudioSession();
@@ -55,7 +28,7 @@ export default function AudioGuestLiveKitRoom({
   if (error) {
     return (
       <View style={{ padding: 20 }}>
-        <Text style={{ color: '#FF6666' }}>{error}</Text>
+        <Text style={{ color: '#FF6666' }} onPress={status === 'retry' ? recovery.retry : undefined}>{error}</Text>
       </View>
     );
   }
@@ -65,7 +38,7 @@ export default function AudioGuestLiveKitRoom({
       <View style={{ padding: 20 }}>
         <ActivityIndicator color="#19F45B" />
         <Text style={{ color: '#FFFFFF', marginTop: 10 }}>
-          Connecting audio guest...
+          {status === 'recovering' ? 'Reconnecting audio guest…' : 'Connecting audio guest…'}
         </Text>
       </View>
     );
@@ -73,6 +46,9 @@ export default function AudioGuestLiveKitRoom({
 
   return (
     <LiveKitRoom
+      key={attempt}
+      onConnected={recovery.onConnected}
+      onDisconnected={recovery.onDisconnected}
       serverUrl={connection.wsUrl}
       token={connection.token}
       connect
@@ -80,7 +56,11 @@ export default function AudioGuestLiveKitRoom({
       video={false}
       options={{ adaptiveStream: true, dynacast: true }}
     >
+      <LivexaLiveBandwidthBridge />
       {children}
+      <LivexaLiveRecoveryBridge recovering={status === 'recovering'}
+        onReconnecting={recovery.onReconnecting} onReconnected={recovery.onConnected}
+        onDisconnected={recovery.onDisconnected} />
     </LiveKitRoom>
   );
 }

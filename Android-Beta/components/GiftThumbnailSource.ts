@@ -70,19 +70,6 @@ const GIFT_THUMBNAILS: Record<string, any> = {
 
 // Stable Metro asset references for replaced gifts, including release builds.
 const REPLACEMENT_THUMBNAILS_BY_SOURCE = new Map<any, any>([
-  [require('../assets/LiveSocial_Private_Jet_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Private_Jet_Transparent']],
-  [require('../assets/LiveSocial_Luxury_Jets_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Luxury_Jets_Transparent']],
-  [require('../assets/popular-crystal-heart.gif'), GIFT_THUMBNAILS['popular-crystal-heart']],
-  [require('../assets/popular-money-gun.gif'), GIFT_THUMBNAILS['popular-money-gun']],
-  [require('../assets/popular-fireworks.gif'), GIFT_THUMBNAILS['popular-fireworks']],
-  [require('../assets/LiveSocial_Dolphin_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Dolphin_Transparent']],
-  [require('../assets/LiveSocial_Falcon_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Falcon_Transparent']],
-  [require('../assets/Supercar-Transparent-Test.gif'), GIFT_THUMBNAILS['Supercar-Transparent-Test']],
-  [require('../assets/LiveSocial_Wolf_Moon_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Wolf_Moon_Transparent']],
-  [require('../assets/LiveSocial_Lion_NoGreenHalo_16x9.gif'), GIFT_THUMBNAILS['LiveSocial_Lion_NoGreenHalo_16x9']],
-  [require('../assets/LiveSocial_Desert_Falcon_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Desert_Falcon_Transparent']],
-  [require('../assets/LiveSocial_Cheetah_SinglePlay_Test.gif'), GIFT_THUMBNAILS['LiveSocial_Cheetah_SinglePlay_Test']],
-  [require('../assets/LiveSocial_Dragon_Transparent.gif'), GIFT_THUMBNAILS['LiveSocial_Dragon_Transparent']],
 ]);
 
 export function getGiftThumbnailSource(source: any): any {

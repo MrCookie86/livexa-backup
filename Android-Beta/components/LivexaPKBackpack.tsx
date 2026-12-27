@@ -6,7 +6,7 @@ import {GLOVE_ICON} from './LivexaPKGlove';
 
 // LIVEXA_PU03_BACKPACK_V1 - inventory only; no mutation or gift payment.
 type Item = { id: string; creator_id: string; powerup_type: string; expiresAt: number };
-type Snapshot = { uid: string; items: Item[]; names: Record<string, string> };
+type Snapshot = { uid: string; creatorId: string; originRoomName: string; items: Item[]; names: Record<string, string> };
 type Group = { key: string; creator: string; type: string; count: number; nextExpiry: number };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
@@ -16,7 +16,7 @@ function presentation(type: string): { label: string; icon: Icon } {
     case 'glove': case 'boost_glove': case 'boosting_glove': return { label: 'Boosting Glove', icon: 'hand-left-outline' };
     case 'mist': case 'magic_mist': return { label: 'Magic Mist', icon: 'cloud-outline' };
     case 'timer': case 'time': case 'time_maker': case 'timemaker': return { label: 'Time Maker', icon: 'time-outline' };
-    case 'hammer': case 'magic_hammer': return { label: 'Hammer', icon: 'hammer-outline' };
+    case 'hammer': case 'magic_hammer': case 'stun_hammer': return { label: 'Hammer', icon: 'hammer-outline' };
     default: return { label: type.replace(/[_-]/g, ' '), icon: 'gift-outline' };
   }
 }
@@ -36,7 +36,7 @@ function parseItems(data: unknown): Item[] {
 function groups(items: Item[], now: number, creatorId: string | null): Group[] {
   const result = new Map<string, Group>();
   for (const item of items) {
-    if (item.expiresAt <= now) continue;
+    if (!creatorId || item.creator_id !== creatorId || item.expiresAt <= now) continue;
     const key = item.creator_id + ':' + item.powerup_type;
     const old = result.get(key);
     if (old) {
@@ -47,7 +47,6 @@ function groups(items: Item[], now: number, creatorId: string | null): Group[] {
     }
   }
   return [...result.values()].sort((a,b) =>
-    Number(b.creator === creatorId) - Number(a.creator === creatorId) ||
     a.nextExpiry - b.nextExpiry || a.key.localeCompare(b.key));
 }
 function remaining(expiry: number, now: number) {
@@ -60,8 +59,8 @@ function remaining(expiry: number, now: number) {
 }
 
 export type BackpackPKContext = { creatorId: string; endsAt: number; hostId: string; opponentId: string };
-export default function LivexaPKBackpack({pk,onActivate,onRecover,gloveBusy=false,gloveActive=false}:{
-  pk?:BackpackPKContext|null;onActivate?:(id:string,uid:string)=>Promise<void>;
+export default function LivexaPKBackpack({creatorId,originRoomName,pk,onActivate,onRecover,gloveBusy=false,gloveActive=false}:{
+  creatorId: string; originRoomName: string; pk?:BackpackPKContext|null;onActivate?:(id:string,uid:string)=>Promise<void>;
   onRecover?:(uid:string)=>Promise<string>;gloveBusy?:boolean;gloveActive?:boolean;
 }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -81,7 +80,7 @@ export default function LivexaPKBackpack({pk,onActivate,onRecover,gloveBusy=fals
       if (!disposed) { setSnap(null); setFailed(false); }
     };
     const refresh = async () => {
-      if (disposed || !foreground || busy !== null) return;
+      if (disposed || !foreground || busy !== null || !isId(creatorId) || !originRoomName) return;
       const stamp = generation;
       const current = () => !disposed && foreground && stamp === generation;
       busy = stamp;
@@ -92,9 +91,9 @@ export default function LivexaPKBackpack({pk,onActivate,onRecover,gloveBusy=fals
           const auth = await supabase.auth.getUser();
           if (!current() || auth.error || !auth.data.user || auth.data.user.is_anonymous) throw new Error('Sign in required');
           const uid = auth.data.user.id;
-          const response = await supabase.rpc('livexa_get_pk_powerup_backpack');
+          const response = await supabase.rpc('livexa_power03_backpack', {p_creator:creatorId,p_origin:originRoomName});
           if (!current() || response.error) throw new Error('Backpack unavailable');
-          const items = parseItems(response.data);
+          const items = parseItems(response.data).filter(item => item.creator_id === creatorId);
           const names: Record<string, string> = {};
           const ids = [...new Set(items.map(item => item.creator_id))];
           // Normal profile RLS only; inaccessible profiles stay unidentified.
@@ -111,7 +110,7 @@ export default function LivexaPKBackpack({pk,onActivate,onRecover,gloveBusy=fals
           if (!current()) throw new Error('Backpack closed');
           const check = await supabase.auth.getUser();
           if (check.error || check.data.user?.id !== uid) throw new Error('Account changed');
-          return { uid, items, names };
+          return { uid, creatorId, originRoomName, items, names };
         };
         const value = await Promise.race([load(), new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error('Backpack timeout')), 12000);
@@ -136,24 +135,25 @@ export default function LivexaPKBackpack({pk,onActivate,onRecover,gloveBusy=fals
     const poll = setInterval(() => { void refresh(); }, 10000);
     const tick = setInterval(() => { if (foreground) setNow(Date.now()); if (foreground && busy === null && !disposed && needsRefresh) { needsRefresh = false; void refresh(); } }, 1000);
     return () => { disposed = true; generation++; clearInterval(poll); clearInterval(tick); appSub.remove(); authSub.data.subscription.unsubscribe(); };
-  }, [retry]);
+  }, [retry, creatorId, originRoomName]);
 
-  const matchingCreator = snap && pk && snap.uid !== pk.hostId && snap.uid !== pk.opponentId &&
+  const scoped = snap?.creatorId === creatorId && snap?.originRoomName === originRoomName ? snap : null;
+  const matchingCreator = scoped && pk && pk.creatorId === creatorId && scoped.uid !== pk.hostId && scoped.uid !== pk.opponentId &&
     Number.isFinite(pk.endsAt) && now < pk.endsAt ? pk.creatorId : null;
-  const cards = groups(snap?.items ?? [], now, matchingCreator);
+  const cards = groups(scoped?.items ?? [], now, creatorId);
   const count = cards.reduce((sum, g) => sum + g.count, 0);
   return (
     <View style={s.container}>
       <View style={s.header}>
         <View style={s.headText}>
-          <Text style={s.title}>PK Power-Ups{snap ? '  (' + count + ')' : ''}</Text>
-          <Text style={s.caption}>Earned rewards are linked to their creator.</Text>
+          <Text style={s.title}>Power Pack{scoped ? '  (' + count + ')' : ''}</Text>
+          <Text style={s.caption}>Rewards for this LIVE creator.</Text>
         </View>
         <Pressable style={s.refresh} onPress={() => { setSnap(null); setFailed(false); setRetry(n => n + 1); }} accessibilityRole="button" accessibilityLabel="Refresh Backpack">
           <Ionicons name="refresh" size={18} color="#83E9AD" />
         </Pressable>
       </View>
-      {!snap ? (
+      {!scoped ? (
         <View style={s.empty}>
           {failed ? <Text style={s.emptyTitle}>Backpack unavailable. Tap refresh.</Text> : <ActivityIndicator color="#70E49F" />}
         </View>
@@ -161,28 +161,28 @@ export default function LivexaPKBackpack({pk,onActivate,onRecover,gloveBusy=fals
         <FlatList data={cards} keyExtractor={item => item.key} numColumns={4}
           style={s.list} columnWrapperStyle={s.row} contentContainerStyle={s.content}
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={<View style={s.empty}><Ionicons name="briefcase-outline" size={32} color="#71847A" /><Text style={s.emptyTitle}>No Power-Ups yet</Text><Text style={s.caption}>Rewards appear here when you earn them.</Text></View>}
+          ListEmptyComponent={<View style={s.empty}><Ionicons name="briefcase-outline" size={32} color="#71847A" /><Text style={s.emptyTitle}>No power-ups for this creator</Text><Text style={s.caption}>Earned rewards for this creator appear here.</Text></View>}
           renderItem={({item}) => {
             const visual = presentation(item.type);
             const match = item.creator === matchingCreator;
             const glove = item.type==='boosting-glove';
-            const eligible=snap.items.filter(v=>v.creator_id===item.creator&&v.powerup_type==='boosting-glove'&&v.expiresAt>now).sort((a,b)=>a.expiresAt-b.expiresAt)[0];
-            const knownCreator = snap.names[item.creator] ?? (match ? 'This creator' : 'Creator unavailable');
+            const eligible=scoped.items.filter(v=>v.creator_id===item.creator&&v.powerup_type==='boosting-glove'&&v.expiresAt>now).sort((a,b)=>a.expiresAt-b.expiresAt)[0];
+            const knownCreator = scoped.names[item.creator] ?? 'This creator';
             return (
-              <View style={[s.card, !match && s.locked]} accessibilityLabel={visual.label + ', ' + knownCreator + ', quantity ' + item.count + ', next expiry ' + remaining(item.nextExpiry, now) + ', ' + (match ? 'Creator matched' : 'Not matched to current PK')}>
+              <View style={[s.card, !match && s.locked]} accessibilityLabel={visual.label + ', ' + knownCreator + ', quantity ' + item.count + ', next expiry ' + remaining(item.nextExpiry, now) + ', ' + (match ? 'Available in this PK' : 'Available for this creator in PK')}>
                 <View style={[s.symbol, !match && s.symbolLocked]}>{glove?<Image source={GLOVE_ICON} style={{width:38,height:38,opacity:match?1:0.55}}/>:<Ionicons name={visual.icon} size={26} color={match ? '#F5D58A' : '#829087'} />}</View>
                 <View style={s.quantity}><Text style={s.qtyText}>x{item.count}</Text></View>
                 <Text style={s.name} numberOfLines={2}>{visual.label}</Text>
                 <Text style={s.creator} numberOfLines={1}>{knownCreator}</Text>
                 <Text style={s.expiry} numberOfLines={1}>{remaining(item.nextExpiry, now)} left</Text>
-                <Text style={[s.status, match && s.matched]} numberOfLines={2}>{match ? 'Creator matched' : 'Other / no PK'}</Text>
-                {glove&&match&&eligible&&onActivate&&<Pressable accessibilityRole="button" disabled={gloveBusy||gloveActive} style={{padding:5,borderRadius:7,backgroundColor:gloveBusy||gloveActive?'#303A32':'#276A46',marginTop:4}} onPress={()=>{void onActivate(eligible.id,snap.uid).catch(e=>Alert.alert('Boosting Glove',e?.message||'Activation unavailable')).finally(()=>setRetry(n=>n+1));}}><Text style={{color:'#F5D58A',fontSize:9,fontWeight:'800'}}>{gloveBusy?'Wait':gloveActive?'Active':'Activate'}</Text></Pressable>}
+                <Text style={[s.status, match && s.matched]} numberOfLines={2}>{match ? (glove ? 'Ready' : 'Not enabled') : 'Use in PK'}</Text>
+                {glove&&match&&eligible&&onActivate&&<Pressable accessibilityRole="button" disabled={gloveBusy||gloveActive} style={{padding:5,borderRadius:7,backgroundColor:gloveBusy||gloveActive?'#303A32':'#276A46',marginTop:4}} onPress={()=>{void onActivate(eligible.id,scoped.uid).catch(e=>Alert.alert('Boosting Glove',e?.message||'Activation unavailable')).finally(()=>setRetry(n=>n+1));}}><Text style={{color:'#F5D58A',fontSize:9,fontWeight:'800'}}>{gloveBusy?'Wait':gloveActive?'Active':'Activate'}</Text></Pressable>}
               </View>
             );
           }}
         />
       )}
-      {snap&&onRecover&&<Pressable accessibilityRole="button" onPress={()=>{void onRecover(snap.uid).then(v=>Alert.alert('Boost receipt',v)).catch(e=>Alert.alert('Boost receipt',e?.message||'Unavailable'));}}><Text style={{color:'#83E9AD',fontSize:10,padding:5}}>Check pending boost receipt</Text></Pressable>}
+      {scoped&&onRecover&&<Pressable accessibilityRole="button" onPress={()=>{void onRecover(scoped.uid).then(v=>Alert.alert('Boost receipt',v)).catch(e=>Alert.alert('Boost receipt',e?.message||'Unavailable'));}}><Text style={{color:'#83E9AD',fontSize:10,padding:5}}>Check pending boost receipt</Text></Pressable>}
       <Text style={s.note}>Expiry shows the next item to expire. Only Boosting Glove is enabled.</Text>
     </View>
   );

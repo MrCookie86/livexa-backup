@@ -38,11 +38,15 @@ export function createGiftBannerPool(now = Date.now) {
   const rooms = new Map<string, number>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
+  let capacity = 0;
+  let recipient: string | null | undefined;
+  const matches = (slot: BannerGift) => recipient === undefined ||
+    (!!recipient && slot.recipientId === recipient);
 
   const publish = () => listeners.forEach(listener => listener());
   const advance = (time: number) => {
     active = active.filter(slot => slot.expiresAt > time);
-    while (active.length < MAX_VISIBLE && pending.length) {
+    while (active.length < capacity && pending.length) {
       const slot = pending.shift()!;
       active = [...active, {
         ...slot, startedAt: time, expiresAt: time + DISPLAY_MS,
@@ -62,6 +66,23 @@ export function createGiftBannerPool(now = Date.now) {
   };
 
   return {
+    configurePresentation(nextCapacity: number, nextRecipient?: string | null) {
+      const limit = Math.max(0, Math.min(MAX_VISIBLE, Math.floor(nextCapacity) || 0));
+      if (limit === capacity && recipient === nextRecipient) return;
+      const time = now();
+      recipient = nextRecipient;
+      active = active.filter(slot => matches(slot) && slot.expiresAt > time);
+      pending = pending.filter(matches);
+      capacity = limit;
+      if (active.length > capacity) {
+        // Requeue rather than silently losing a verified visual receipt on resize.
+        pending = [...active.slice(capacity), ...pending].slice(0, MAX_PENDING);
+        active = active.slice(0, capacity);
+      }
+      advance(time);
+      publish();
+      schedule();
+    },
     attachRoom(roomName: string) {
       rooms.set(roomName, (rooms.get(roomName) ?? 0) + 1);
       return () => {
@@ -79,7 +100,7 @@ export function createGiftBannerPool(now = Date.now) {
       };
     },
     offer(gift: BannerGift) {
-      if (stopped || !rooms.has(gift.roomName) ||
+      if (stopped || !matches(gift) || !rooms.has(gift.roomName) ||
           !gift.transactionId || !gift.senderId || !gift.giftId ||
           !Number.isSafeInteger(gift.quantity) || gift.quantity <= 0 ||
           seen.has(gift.transactionId)) return;

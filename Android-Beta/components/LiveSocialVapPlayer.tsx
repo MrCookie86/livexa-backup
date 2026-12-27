@@ -1,4 +1,4 @@
-import { prepareRemoteVap, prepareLocalVap } from './RemoteVapCacheEngine';
+import { prepareRemoteVap, prepareLocalVap, retainRemoteGiftAsset } from './RemoteVapCacheEngine';
 import React, { useEffect, useState } from 'react';
 import {
   requireNativeComponent,
@@ -49,9 +49,9 @@ export default function LiveSocialVapPlayer({
   const [filePath, setFilePath] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false; let releaseCache: (() => void) | undefined;
 
-    console.log('[VAP] Preparing asset:', source);
+    console.log('[VAP] Preparing asset:', remoteGiftId ?? 'local');
 
     const prepare = async () => {
       try {
@@ -81,6 +81,7 @@ export default function LiveSocialVapPlayer({
           remoteGiftId &&
           typeof remoteVersion === 'number'
         ) {
+          releaseCache = retainRemoteGiftAsset(remoteGiftId, remoteVersion, "mp4");
           const localUri = await prepareRemoteVap(
             remoteGiftId,
             remoteVersion,
@@ -139,7 +140,7 @@ export default function LiveSocialVapPlayer({
     prepare();
 
     return () => {
-      cancelled = true;
+      cancelled = true; releaseCache?.();
     };
   }, [source, remoteGiftId, remoteVersion]);
 

@@ -4,6 +4,10 @@ import {
   resolveForYouStartupMedia,
 } from './components/LivexaForYouMediaCache';
 import { resolveVideoPosts } from './components/LivexaVideoPrivacyEngine';
+import { isFreshProfileVideoUrl } from './components/LivexaProfilePlayerPool';
+import { canUseLivexaFeedCache } from './components/LivexaFeedCacheSession';
+import { useOfflineFeedWindow } from './components/LivexaOfflineFeedWindow';
+import { offlineWindowIndexes } from './components/LivexaOfflineWindowPolicy';
 import { useLivexaWatchHistory } from './components/LivexaActivityEngine';
 import { useLivexaRecommendationWatch } from './components/LivexaRecommendationWatchEngine';
 
@@ -1036,7 +1040,18 @@ function applyFeedBufferPolicy(player: FeedPlayer, playing: boolean) {
   };
 }
 
-function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean) {
+function isTrustedFeedCacheUri(uri: string): boolean {
+  try {
+    const candidate = new URL(uri);
+    const project = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
+    return candidate.protocol === 'https:' && candidate.origin === project.origin &&
+      !candidate.username && !candidate.password && !candidate.hash &&
+      candidate.pathname.startsWith('/storage/v1/object/sign/livexa-video-posts/') &&
+      isFreshProfileVideoUrl(uri);
+  } catch { return false; }
+}
+
+function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, cacheOwner?: string, lease?: string | null) {
   const [loaded, setLoaded] = useState<string | null>(null);
   const actual = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -1048,17 +1063,29 @@ function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean) {
     queue.current = queue.current.catch(() => {}).then(async () => {
       if (generation.current !== token) return;
       try {
+        if (uri && lease && !isFreshProfileVideoUrl(lease)) { player.pause(); setLoaded(null); return; }
         if (uri) applyFeedBufferPolicy(player, playing);
         if (actual.current !== uri) {
           setLoaded(null);
           player.pause();
           actual.current = null;
-          await player.replaceAsync(uri ? { uri, useCaching: Platform.OS !== 'web' } : null);
+          try {
+            await player.replaceAsync(uri ? {
+              uri,
+              useCaching: Platform.OS === 'android' && isTrustedFeedCacheUri(uri) && canUseLivexaFeedCache(cacheOwner),
+            } : null);
+          } catch (error) {
+            // A local cache file may be evicted by Android. Fall back only to the
+            // original still-valid server-signed source for this same request.
+            if (!uri?.startsWith('file:') || !lease || !isTrustedFeedCacheUri(lease) ||
+                !canUseLivexaFeedCache(cacheOwner) || generation.current !== token) throw error;
+            await player.replaceAsync({ uri: lease, useCaching: true });
+          }
           actual.current = uri;
         }
         if (generation.current !== token) return;
         setLoaded(uri);
-        if (playing && uri) player.play();
+        if (playing && uri && (!lease || isFreshProfileVideoUrl(lease))) player.play();
         else player.pause();
       } catch (error) {
         actual.current = null;
@@ -1069,7 +1096,7 @@ function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean) {
       }
     });
     return () => { generation.current++; };
-  }, [player, uri, playing]);
+  }, [player, uri, playing, cacheOwner, lease]);
   return loaded === uri && uri !== null ? player : null;
 }
 
@@ -1077,24 +1104,76 @@ function feedVideoUri(item?: FeedItem): string | null {
   return item && !item.id.startsWith('demo-') && item.video ? item.video : null;
 }
 
-function useSmartFeedPlayers(items: FeedItem[], index: number, enabled: boolean) {
+// Stop playback before the signed lease expires, including when offline.
+// Do not persist the lease or extend it on a failed network refresh.
+function useFreshFeedUri(uri: string | null): string | null {
+  const [, invalidate] = useState(0);
+  useEffect(() => {
+    if (!uri || !isFreshProfileVideoUrl(uri)) return;
+    const timer = setInterval(() => {
+      if (!isFreshProfileVideoUrl(uri)) {
+        clearInterval(timer);
+        invalidate(previous => previous + 1);
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [uri]);
+  return isFreshProfileVideoUrl(uri) ? uri : null;
+}
+
+function useSmartFeedPlayers(items: FeedItem[], index: number, enabled: boolean, ownerId?: string) {
   const a = useVideoPlayer(null, p => { p.loop = true; p.pause(); });
   const b = useVideoPlayer(null, p => { p.loop = true; p.pause(); });
-  const current = enabled ? feedVideoUri(items[index]) : null;
-  // Give foreground playback priority; skip preload during fast scrolling.
+  const current = useFreshFeedUri(enabled ? feedVideoUri(items[index]) : null);
+  const next = useFreshFeedUri(enabled ? feedVideoUri(items[index + 1]) : null);
   const [preloadKey, setPreloadKey] = useState('');
-  const next = enabled ? feedVideoUri(items[index + 1]) : null;
   const key = current && next ? JSON.stringify([index, current, next]) : '';
-  useEffect(() => {
-    if (!key) return;
-    const timer = setTimeout(() => setPreloadKey(key), 800);
-    return () => clearTimeout(timer);
-  }, [key]);
-  const standby = key && preloadKey === key ? next : null;
+  // Only use existing feed authorization for this account; never download push-targeted media.
+  const currentOwner = items[index]?.recommendationOwnerId === ownerId ? ownerId : undefined;
+  const standbyOwner = items[index + 1]?.recommendationOwnerId === ownerId ? ownerId : undefined;
   const even = index % 2 === 0;
-  const slotA = useFeedSlot(a, even ? current : standby, even && !!current);
-  const slotB = useFeedSlot(b, even ? standby : current, !even && !!current);
-  return even ? slotA : slotB;
+  const candidates = offlineWindowIndexes(index, items.length).flatMap(i => {
+    const uri = feedVideoUri(items[i]);
+    return uri && ownerId && items[i]?.recommendationOwnerId === ownerId && isTrustedFeedCacheUri(uri) ? [uri] : [];
+  });
+  const offline = useOfflineFeedWindow({
+    candidates, current, ownerId: currentOwner, enabled: enabled && !!currentOwner,
+    player: even ? a : b,
+  });
+  const currentSource = offline.lookup(current) ?? current;
+  const nextLocal = offline.lookup(next);
+  // Avoid a simultaneous full download and speculative remote standby.
+  const standby = key && preloadKey === key ? nextLocal ?? (offline.busy ? null : next) : null;
+  const slotA = useFeedSlot(a, even ? currentSource : standby, even && !!current, even ? currentOwner : standbyOwner, even ? current : next);
+  const slotB = useFeedSlot(b, even ? standby : currentSource, !even && !!current, even ? standbyOwner : currentOwner, even ? next : current);
+  const active = even ? slotA : slotB;
+
+  // Never compete with an initial/stalled foreground stream. One standby only.
+  useEffect(() => {
+    if (!key || !active) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+    const check = () => {
+      if (active.status !== 'readyToPlay' || !active.playing) {
+        stop();
+        setPreloadKey(previous => previous === key ? '' : previous);
+        return;
+      }
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        if (active.status === 'readyToPlay' && active.playing) setPreloadKey(key);
+      }, 1200);
+    };
+    const status = active.addListener('statusChange', check);
+    const playing = active.addListener('playingChange', check);
+    check();
+    return () => { stop(); status.remove(); playing.remove(); };
+  }, [active, key]);
+  return active;
 }
 
 type FeedVideoPageProps = {
@@ -1270,10 +1349,13 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
   const liveDotOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (suspended) return;
+    if (!feedForeground) return;
     let active = true;
+    let busy = false;
 
     const checkLiveHosts = async () => {
+      if (busy) return;
+      busy = true;
       try {
         const hosts = await getActiveLiveHosts();
 
@@ -1296,10 +1378,10 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
           setHasVerifiedLiveHost(false);
         }
         console.warn('[HomeLiveIndicator] Verification failed:', error);
-      }
+      } finally { busy = false; }
     };
 
-    void checkLiveHosts();
+    const initialTimer = setTimeout(checkLiveHosts, 1800);
 
     const timer = setInterval(() => {
       void checkLiveHosts();
@@ -1307,9 +1389,10 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
     return () => {
       active = false;
+      clearTimeout(initialTimer);
       clearInterval(timer);
     };
-  }, [suspended]);
+  }, [feedForeground]);
 
   useEffect(() => {
     if (!hasVerifiedLiveHost) {
@@ -3298,7 +3381,34 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
         }
       };
 
-      const [initialPosts, preferenceResult] = await Promise.all([
+      // NET01: fetch independent ranking, content preferences and repost metadata concurrently.
+      // The existing RLS + recommendation filter still runs for every repost.
+      const loadReposts = async () => {
+        if (target || pushPostTarget || followingMode) return null;
+        try {
+          const reposts = await supabase.rpc('livexa_get_feed_reposts', {
+            p_expected_user_id: feedOwner, p_limit: 10, p_offset: 0,
+          });
+          if (reposts.error) throw reposts.error;
+          const rows: LivexaReposter[] = Array.isArray(reposts.data) ? reposts.data.filter((r: LivexaReposter) => !!r.post_id && !!r.reposter_id && !!(r.reposter_username || r.reposter_display_name)) : [];
+          if (!rows.length || cancelled) return null;
+          const ids = rows.map(r => r.post_id);
+          const [allowed, posts] = await Promise.all([
+            supabase.rpc('livexa_filter_recommendation_posts', {p_expected_user_id: feedOwner, p_post_ids: ids}),
+            buildPostsQuery().in('id', ids),
+          ]);
+          if (allowed.error || !Array.isArray(allowed.data)) throw Error('Repost preference check failed');
+          if (posts.error) throw posts.error;
+          const current = await supabase.auth.getSession();
+          if (cancelled || current.data.session?.user.id !== feedOwner) return null;
+          return { rows, allowed: new Set(allowed.data), posts: posts.data ?? [] };
+        } catch (e) {
+          console.warn('[LIVEXA_REPOST_FEED]', e);
+          return null;
+        }
+      };
+
+      const [initialPosts, preferenceResult, repostResult] = await Promise.all([
         target ? queryRecentPosts(30) : queryRankedPosts(),
         getLivexaFeedKeywords()
           .then(preferences => ({
@@ -3311,10 +3421,10 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
             keywords: [] as string[],
             failed: true,
           })),
+        loadReposts(),
       ]);
 
       if (cancelled) return;
-
       const preferencesValid =
         !preferenceResult.failed &&
         preferenceResult.ownerId === feedOwner;
@@ -3328,35 +3438,18 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
       let { data, error } = initialPosts;
       const repostById = new Map<string, LivexaReposter>();
-      if (!target && !pushPostTarget && !followingMode && preferencesValid && !error) {
-        try {
-          const reposts = await supabase.rpc('livexa_get_feed_reposts', {
-            p_expected_user_id: feedOwner, p_limit: 10, p_offset: 0,
-          });
-          if (reposts.error) throw reposts.error;
-          const rows: LivexaReposter[] = Array.isArray(reposts.data) ? reposts.data.filter((r: LivexaReposter) => !!r.post_id && !!r.reposter_id && !!(r.reposter_username || r.reposter_display_name)) : [];
-          if (rows.length) {
-            const ids = rows.map(r => r.post_id);
-            const allowed = await supabase.rpc('livexa_filter_recommendation_posts', {p_expected_user_id: feedOwner, p_post_ids: ids});
-            if (allowed.error || !Array.isArray(allowed.data)) throw Error('Repost preference check failed');
-            const permitted = new Set(allowed.data);
-            const posts = await buildPostsQuery().in('id', ids);
-            if (posts.error) throw posts.error;
-            const current = await supabase.auth.getSession();
-            if (cancelled || current.data.session?.user.id !== feedOwner) return;
-            const byId = new Map((posts.data ?? []).map(p => [p.id,p] as const));
-            const additions = rows.flatMap(r => {
-              const p = byId.get(r.post_id);
-              if (!p || !permitted.has(p.id) || locallyHiddenRef.current.has(p.id) || matchesFeedKeyword(p.caption, keywords)) return [];
-              repostById.set(p.id,r);
-              return [p];
-            });
-            const promoted = additions.slice(0,3);
-            const promotedIds = new Set(promoted.map(p=>p.id));
-            const base = (data ?? []).filter(p=>!promotedIds.has(p.id));
-            data = [...base.slice(0,1), ...promoted, ...base.slice(1)];
-          }
-        } catch (e) { console.warn('[LIVEXA_REPOST_FEED]', e); }
+      if (repostResult && preferencesValid && !error) {
+        const byId = new Map(repostResult.posts.map(p => [p.id, p] as const));
+        const additions = repostResult.rows.flatMap(r => {
+          const p = byId.get(r.post_id);
+          if (!p || !repostResult.allowed.has(p.id) || locallyHiddenRef.current.has(p.id) || matchesFeedKeyword(p.caption, keywords)) return [];
+          repostById.set(p.id,r);
+          return [p];
+        });
+        const promoted = additions.slice(0,3);
+        const promotedIds = new Set(promoted.map(p=>p.id));
+        const base = (data ?? []).filter(p=>!promotedIds.has(p.id));
+        data = [...base.slice(0,1), ...promoted, ...base.slice(1)];
       }
 
       if (
@@ -3527,11 +3620,11 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
       const firstBatch = target
         ? matchingPosts
-        : matchingPosts.slice(0, 3);
+        : matchingPosts.slice(0, 1);
 
       let remainingPosts = target
         ? []
-        : matchingPosts.slice(3);
+        : matchingPosts.slice(1);
 
       let resolvedPosts = target
         ? await resolveVideoPosts(firstBatch)
@@ -4809,9 +4902,7 @@ ${item.video}`,
 
     if (feedLoadState !== 'loading') return;
 
-    const timer = setTimeout(() => {
-      setShowStartupIndicator(true);
-    }, 700);
+    const timer = setTimeout(() => { setShowStartupIndicator(true); }, 0);
 
     return () => clearTimeout(timer);
   }, [feedLoadState]);
@@ -5040,9 +5131,9 @@ ${item.video}`,
         busy = false;
       }
     };
-    void refresh();
+    const startupTimer = setTimeout(refresh, returnLiveAnchor.current ? 0 : 900);
     const timer = setInterval(refresh, 15000);
-    return () => { cancelled = true; clearInterval(timer); };
+    return () => { cancelled = true; clearTimeout(startupTimer); clearInterval(timer); };
   }, [liveFeedEnabled, liveFeedOwnerId, feedMode, feedForeground, feedReloadKey]);
 
   // Keep video records separate from LIVE pages, including signed media refresh.
@@ -5110,7 +5201,8 @@ ${item.video}`,
   const smartPlayer = useSmartFeedPlayers(
     feedData,
     activeIndex,
-    feedForeground && !demoAdVisible && !pushPostBlocked && !activeLive
+    feedForeground && !demoAdVisible && !pushPostBlocked && !activeLive,
+    liveFeedOwnerId
   );
   useEffect(() => {
     if (
@@ -6410,7 +6502,7 @@ ${item.video}`,
 
 
 
-          <Text style={[styles.brandLive, compact && styles.brandCompact]}>Live</Text>
+          <Text style={[styles.brandLive, compact && styles.brandCompact]}>LIVE</Text>
 
 
 
@@ -6426,7 +6518,7 @@ ${item.video}`,
 
 
 
-          <Text style={[styles.brandSocial, compact && styles.brandCompact]}>Social</Text>
+          <Text style={[styles.brandSocial, compact && styles.brandCompact]}>XA</Text>
 
 
 
@@ -8436,7 +8528,7 @@ ${item.video}`,
 
 
 
-                        {profile?.display_name || profile?.username || 'Live Social User'}
+                        {profile?.display_name || profile?.username || 'LIVEXA User'}
 
 
 

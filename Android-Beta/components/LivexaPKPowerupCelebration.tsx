@@ -144,7 +144,7 @@ export default function LivexaPKPowerupCelebration(p: Props) {
   );
 }
 const s=StyleSheet.create({
-  overlay:{...StyleSheet.absoluteFillObject,justifyContent:'center',alignItems:'center',zIndex:111},
+  overlay:{...StyleSheet.absoluteFill,justifyContent:'center',alignItems:'center',zIndex:111},
   panel:{width:'84%',maxWidth:350,padding:13,borderRadius:20,borderWidth:1.5,borderColor:'#C7A45C',backgroundColor:'#101E19',elevation:18},
   headingRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,marginBottom:9},
   heading:{fontSize:17,fontWeight:'900',color:'#F7DEA4'},

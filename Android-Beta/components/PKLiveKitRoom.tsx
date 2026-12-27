@@ -1,10 +1,14 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import LivexaBeautyCameraBridge from './LivexaBeautyCameraBridge';
+import LivexaLiveBandwidthBridge from './LivexaLiveBandwidthBridge';
+import { type LiveLaunchTicket } from './LivexaLiveLaunchTicket';
+import { useLivexaLiveRecovery } from './useLivexaLiveRecovery';
+import LivexaLiveRecoveryBridge from './LivexaLiveRecoveryBridge';
+import React, { useEffect } from 'react';
 import { notifyLiveKitVerifiedGift } from './SoloLiveGiftsEngine';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { AudioSession, LiveKitRoom, useRoomContext } from '@livekit/react-native';
 import { RoomEvent, type LocalParticipant } from 'livekit-client';
 import {
-  getLiveKitConnection,
   LiveKitConnection,
   type LiveViewerRequest,
 } from './LiveKitTokenClient';
@@ -12,11 +16,13 @@ import {
 type Props = {
   roomName: string | null | undefined;
   children: React.ReactNode;
-  onConnectedRoomName?: (name: string, connection: LiveKitConnection) => void;
+  onConnectedRoomName?: (name: string, connection: LiveKitConnection, resumed?: boolean) => void;
   viewerRequest?: LiveViewerRequest;
   onConnectionLost?: () => void;
   onLocalParticipant?: (participant: LocalParticipant | null) => void;
   hostVideoEnabled?: boolean;
+  launchTicket?: LiveLaunchTicket;
+  joiningPlaceholder?: React.ReactNode;
 };
 
 
@@ -34,8 +40,15 @@ function AudioGuestParticipantBridge({
   }, [onParticipant]);
 
   React.useEffect(() => {
-    callbackRef.current(room.localParticipant);
-    return () => callbackRef.current(null);
+    const sync = () => {
+      callbackRef.current(room.state === 'connected' ? room.localParticipant : null);
+    };
+    room.on(RoomEvent.ConnectionStateChanged, sync);
+    sync();
+    return () => {
+      room.off(RoomEvent.ConnectionStateChanged, sync);
+      callbackRef.current(null);
+    };
   }, [room]);
 
   return null;
@@ -108,64 +121,13 @@ export default function PKLiveKitRoom(props: Props) {
   return <ScopedPKLiveKitRoom key={scope} {...props} />;
 }
 
-function ScopedPKLiveKitRoom({ roomName, children, onConnectedRoomName, onConnectionLost, onLocalParticipant, hostVideoEnabled = true, viewerRequest }: Props) {
-  const [connection, setConnection] = useState<LiveKitConnection | null>(null);
-  const [error, setError] = useState('');
-  const [reconnectAttempt, setReconnectAttempt] = useState(0);
-  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeAttempt = useRef<number | null>(null);
-  const clearRetry = () => {
-    if (retryTimerRef.current !== null) clearTimeout(retryTimerRef.current);
-    retryTimerRef.current = null;
-  };
-  const scheduleRetry = (attempt: number) => {
-    if (activeAttempt.current !== attempt) return;
-    clearRetry();
-    retryTimerRef.current = setTimeout(() => {
-      retryTimerRef.current = null;
-      if (activeAttempt.current !== attempt) return;
-      activeAttempt.current = null;
-      setConnection(null);
-      setReconnectAttempt(prev => prev + 1);
-    }, 2500);
-  };
-
-  useLayoutEffect(() => {
-    activeAttempt.current = reconnectAttempt;
-    return () => {
-      activeAttempt.current = null;
-      clearRetry();
-    };
-  }, [reconnectAttempt]);
-
-  const handleDisconnected = () => {
-    if (activeAttempt.current !== reconnectAttempt) return;
-    onConnectionLost?.();
-    console.warn('[PKLiveKit] Disconnected; scheduling recovery');
-    scheduleRetry(reconnectAttempt);
-  };
-
-  useEffect(() => {
-    if (!roomName) return;
-    let mounted = true;
-    setConnection(null);
-    setError('');
-    getLiveKitConnection(roomName, viewerRequest)
-      .then(result => {
-        if (!mounted || activeAttempt.current !== reconnectAttempt) return;
-        console.log('[CoHostLiveKit] Token received:', {
-          roomName, connectedRoomName: result.roomName, role: result.role, wsUrl: result.wsUrl,
-        });
-        setConnection(result);
-      })
-      .catch(err => {
-        if (!mounted || activeAttempt.current !== reconnectAttempt) return;
-        console.warn('[PKLiveKit] Token failed; retrying:', err?.message);
-        setError('Connection interrupted. Reconnecting...');
-        scheduleRetry(reconnectAttempt);
-      });
-    return () => { mounted = false; };
-  }, [roomName, reconnectAttempt, viewerRequest?.hostId, viewerRequest?.streamHint]);
+function ScopedPKLiveKitRoom({ roomName, children, onConnectedRoomName, onConnectionLost, onLocalParticipant, hostVideoEnabled = true, viewerRequest, launchTicket, joiningPlaceholder }: Props) {
+  const recovery = useLivexaLiveRecovery({
+    roomName, viewerRequest, launchTicket,
+    onLost: onConnectionLost,
+    onReady: (result, resumed) => onConnectedRoomName?.(result.roomName, result, resumed),
+  });
+  const { connection, status, error, attempt: reconnectAttempt } = recovery;
 
   useEffect(() => {
     if (!roomName) return;
@@ -182,7 +144,7 @@ function ScopedPKLiveKitRoom({ roomName, children, onConnectedRoomName, onConnec
   if (error) {
     return (
       <View style={styles.center}>
-        <Text style={styles.message}>{error}</Text>
+        <Text style={styles.message} onPress={status === 'retry' ? recovery.retry : undefined}>{error}</Text>
       </View>
     );
   }
@@ -190,7 +152,8 @@ function ScopedPKLiveKitRoom({ roomName, children, onConnectedRoomName, onConnec
   if (!connection) {
     return (
       <View style={styles.center}>
-        <Text style={styles.message}>Connecting PK video...</Text>
+        {joiningPlaceholder}
+        <ActivityIndicator color="#19F45B" size="small" accessibilityLabel={status === 'recovering' ? "Reconnecting LIVE" : "Joining LIVE"} />
       </View>
     );
   }
@@ -198,26 +161,26 @@ function ScopedPKLiveKitRoom({ roomName, children, onConnectedRoomName, onConnec
   return (
     <LiveKitRoom
       key={`${roomName}-${reconnectAttempt}`}
-      onDisconnected={handleDisconnected}
-      onConnected={() => {
-        if (activeAttempt.current !== reconnectAttempt) return;
-        clearRetry();
-        console.log('[PKLiveKit] Connection restored');
-        onConnectedRoomName?.(connection.roomName, connection);
-      }}
+      onDisconnected={recovery.onDisconnected}
+      onConnected={recovery.onConnected}
 
       serverUrl={connection.wsUrl}
       token={connection.token}
       connect
       audio={connection.role === 'host'}
       video={connection.role === 'host' && hostVideoEnabled}
-      options={connection.role === 'viewer' ? { adaptiveStream: false, dynacast: false } : { adaptiveStream: true, dynacast: true, videoCaptureDefaults: { resolution: { width: 1280, height: 720, frameRate: 30 } }, publishDefaults: { simulcast: true, videoEncoding: { maxBitrate: 2000000, maxFramerate: 30 } } }}
+      options={connection.role === 'viewer' ? { adaptiveStream: true, dynacast: false } : { adaptiveStream: true, dynacast: true, videoCaptureDefaults: { resolution: { width: 1280, height: 720, frameRate: 30 } }, publishDefaults: { simulcast: true, videoEncoding: { maxBitrate: 2000000, maxFramerate: 30 } } }}
     >
+      <LivexaLiveBandwidthBridge />
       {onLocalParticipant ? (
         <AudioGuestParticipantBridge onParticipant={onLocalParticipant} />
       ) : null}
       <VerifiedGiftLiveKitBridge />
+      {connection.role === 'host' ? <LivexaBeautyCameraBridge /> : null}
       {children}
+      <LivexaLiveRecoveryBridge recovering={status === 'recovering'}
+        onReconnecting={recovery.onReconnecting} onReconnected={recovery.onConnected}
+        onDisconnected={recovery.onDisconnected} />
     </LiveKitRoom>
   );
 }

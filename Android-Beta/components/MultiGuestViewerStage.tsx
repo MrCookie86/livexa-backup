@@ -1,3 +1,4 @@
+import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import LiveViewerVideoStage from './LiveViewerVideoStage';
@@ -49,7 +50,7 @@ export default function MultiGuestViewerStage({
     // MULTIGUEST_STAGE_MOVE_UP_V1
     transform: [{ translateY: -50 }],
     }]}>
-      <View style={styles.host}>
+      <LivexaGiftBoundaryView boundary="camera" style={styles.host}>
         <LiveViewerVideoStage hostId={hostId} avatarUrl={avatarUrl} />
         {recipientGift?.recipientType === 'host' ? (
           <MultiGuestRecipientGiftIcon giftId={recipientGift.giftId} />
@@ -57,7 +58,7 @@ export default function MultiGuestViewerStage({
         <View style={styles.hostBadge}>
           <Text style={styles.hostLabel}>HOST</Text>
         </View>
-      </View>
+      </LivexaGiftBoundaryView>
 
       <View style={styles.grid}>
         {Array.from({ length: 6 }, (_, index) => {
@@ -110,7 +111,7 @@ export default function MultiGuestViewerStage({
                     />
                   ) : (
                     <View style={[StyleSheet.absoluteFill, {
-                      backgroundColor: '#223038',
+                      backgroundColor: '#123D3D',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }]}>
@@ -257,9 +258,9 @@ const styles = StyleSheet.create({
     width: '55%',
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#0A111B',
+    backgroundColor: '#081D22',
     borderWidth: 1,
-    borderColor: 'rgba(85,220,255,0.48)',
+    borderColor: 'rgba(65,191,165,0.55)',
     position: 'relative',
   },
   hostBadge: {
@@ -288,9 +289,9 @@ const styles = StyleSheet.create({
     width: '48.5%',
     height: '31.8%',
     borderRadius: 13,
-    backgroundColor: 'rgba(16,27,40,0.92)',
+    backgroundColor: 'rgba(8,37,39,0.94)',
     borderWidth: 1,
-    borderColor: 'rgba(94,190,255,0.48)',
+    borderColor: 'rgba(65,191,165,0.48)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -307,7 +308,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#223038',
+    backgroundColor: '#123D3D',
     alignItems: 'center',
     justifyContent: 'center',
   },

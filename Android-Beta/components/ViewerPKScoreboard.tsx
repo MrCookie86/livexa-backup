@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import type { ViewerPKState } from './LiveKitTokenClient';
 
@@ -57,16 +57,17 @@ export default function ViewerPKScoreboard({
       <View style={{
         height: 22,
         flexDirection: 'row',
-        backgroundColor: '#22C55E',
-        borderRadius: 2,
+        backgroundColor: '#1769D5',
+        borderRadius: 8,
+        overflow: 'hidden',
       }}>
         <View style={{
           width: `${leftRatio * 100}%`,
-          backgroundColor: '#FF3030',
+          backgroundColor: '#078C43',
         }} />
         <View style={{
           width: `${rightRatio * 100}%`,
-          backgroundColor: '#22C55E',
+          backgroundColor: '#1769D5',
         }} />
       </View>
 
@@ -94,6 +95,9 @@ export default function ViewerPKScoreboard({
         alignSelf: 'center',
         minWidth: 94,
         height: 24,
+        backgroundColor: 'rgba(4,24,20,0.88)',
+        borderBottomLeftRadius: 13,
+        borderBottomRightRadius: 13,
         alignItems: 'center',
         justifyContent: 'center',
       }}>

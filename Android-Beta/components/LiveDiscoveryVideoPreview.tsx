@@ -365,7 +365,7 @@ export default function LiveDiscoveryVideoPreview({
           autoSubscribe: false,
         }}
         options={{
-          adaptiveStream: false,
+          adaptiveStream: true,
         }}
       >
         {feedHost && stage

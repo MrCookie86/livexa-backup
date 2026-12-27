@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient';
+import { LiveTokenError, retryableHttp, retryableAuthError } from './LivexaLiveRecoveryPolicy';
 
 const TOKEN_API_URL = (process.env.EXPO_PUBLIC_LIVEXA_TOKEN_API_URL || '').replace(/\/+$/, '');
 
@@ -19,34 +20,71 @@ export type LiveViewerRequest = {
 
 export async function getLiveKitConnection(
   roomName: string,
-  viewer?: LiveViewerRequest
+  viewer?: LiveViewerRequest,
+  signal?: AbortSignal
 ): Promise<LiveKitConnection> {
+  const assertActive = () => { if (signal?.aborted) throw new Error('LIVE request cancelled'); };
+  assertActive();
   const { data, error } = await supabase.auth.getSession();
+  assertActive();
 
+  if (retryableAuthError(error)) throw new LiveTokenError('LIVE authorization temporarily unavailable', true);
   if (error || !data.session?.access_token) {
     throw new Error('Please sign in again.');
   }
 
-  const response = await fetch(
-    `${TOKEN_API_URL}/api/livekit/token`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${data.session.access_token}`,
-      },
-      body: JSON.stringify({ roomName, ...(viewer ? { purpose: "viewer", streamHint: viewer.streamHint } : {}) }),
+  const uid = data.session.user.id;
+  const body = JSON.stringify({ roomName, ...(viewer ? { purpose: "viewer", streamHint: viewer.streamHint } : {}) });
+  const request = async (accessToken: string) => {
+    assertActive();
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    signal?.addEventListener('abort', cancel);
+    if (signal?.aborted) controller.abort();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(`${TOKEN_API_URL}/api/livekit/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body,
+        signal: controller.signal,
+      });
+      const result = await response.json().catch(() => null);
+      assertActive();
+      return { response, result };
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+      clearTimeout(timer);
     }
-  );
-
-  const result = await response.json();
+  };
+  let { response, result } = await request(data.session.access_token);
+  if (response.status === 401) {
+    assertActive();
+    const current = await supabase.auth.getSession();
+    assertActive();
+    if (retryableAuthError(current.error)) throw new LiveTokenError('LIVE authorization temporarily unavailable', true);
+    if (current.error || current.data.session?.user.id !== uid) throw new Error('LIVE account changed');
+    const refreshed = await supabase.auth.refreshSession();
+    assertActive();
+    if (retryableAuthError(refreshed.error)) {
+      throw new LiveTokenError('LIVE authorization temporarily unavailable', true);
+    }
+    if (refreshed.error || refreshed.data.session?.user.id !== uid || !refreshed.data.session.access_token) {
+      throw new Error('Please sign in again.');
+    }
+    ({ response, result } = await request(refreshed.data.session.access_token));
+  }
+  const latest = await supabase.auth.getSession();
+  assertActive();
+  if (retryableAuthError(latest.error)) throw new LiveTokenError('LIVE authorization temporarily unavailable', true);
+  if (latest.error || latest.data.session?.user.id !== uid) throw new Error('LIVE account changed');
 
   if (!response.ok) {
-    throw new Error(result?.error || 'Unable to join LIVE room');
+    throw new LiveTokenError(typeof result?.error === 'string' ? result.error : 'Unable to join LIVE room', retryableHttp(response.status));
   }
 
   if (!result?.token || !result?.wsUrl) {
-    throw new Error('Invalid LiveKit token response');
+    throw new LiveTokenError('Invalid LiveKit token response', false);
   }
 
   if (viewer && (
@@ -56,7 +94,7 @@ export async function getLiveKitConnection(
     typeof result.roomName !== 'string' ||
     (result.matchId !== null && typeof result.matchId !== 'string')
   )) {
-    throw new Error('LIVE viewer route verification failed');
+    throw new LiveTokenError('LIVE viewer route verification failed', false);
   }
 
   return {

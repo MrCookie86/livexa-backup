@@ -361,7 +361,7 @@ export default function ProfileFollowListScreen({
                     >
                       {item.display_name ||
                         item.username ||
-                        'Live Social User'}
+                        'LIVEXA User'}
                     </Text>
                     <Text
                       numberOfLines={1}

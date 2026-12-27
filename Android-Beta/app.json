@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "LiveSocial-New",
+    "name": "LIVEXA",
     "slug": "livexa",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#010206",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -48,7 +48,7 @@
       "expo-asset",
       "expo-image",
       "expo-camera",
-      "expo-splash-screen",
+      ["expo-splash-screen", {"image": "./assets/livexa-brand-splash.png", "backgroundColor": "#010206", "imageWidth": 288}],
       "@livekit/react-native-expo-plugin",
       "@config-plugins/react-native-webrtc",
       "expo-secure-store"

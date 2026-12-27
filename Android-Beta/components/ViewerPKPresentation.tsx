@@ -72,14 +72,14 @@ export default function ViewerPKPresentation({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          top: 91,
+          top: 76,
           right: 14,
           zIndex: 35,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 12,
-          height: 34,
-          borderRadius: 17,
+          paddingHorizontal: 8,
+          height: 22,
+          borderRadius: 11,
           backgroundColor: 'rgba(15,18,25,0.72)',
         }}
       >

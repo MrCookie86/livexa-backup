@@ -63,14 +63,8 @@ function buildPresence(rows,invites,matches,verified,now){
  }
  return {visible,onlineActors,protectedOrigins,sharedRooms,activePKRooms,transports};
 }
-function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Date.now,log=console,checkpoint=null}){
- // CW04-D3: persisted evidence survives eviction. Missing samples must be
- // recollected after a restart; never treat an unobserved gap as continuous absence.
- const createdAt=checkpoint?.createdAt??clock(),observed=new Set(checkpoint?.observed??[]),
-  missing=new Map(),recentToken=new Map(checkpoint?.recentToken??[]),closingActors=new Set();
- function exportCheckpoint(){
-  return {version:1,createdAt,observed:[...observed],missing:[...missing],recentToken:[...recentToken]};
- }
+function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Date.now,log=console}){
+ const createdAt=clock(),observed=new Set(),missing=new Map(),recentToken=new Map(),closingActors=new Set();
  let snapshot=null,inflight=null;
  function notePublisherToken(actorId){recentToken.set(actorId,clock());}
  function isClosing(actorId){return closingActors.has(actorId);}
@@ -174,6 +168,6 @@ function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Da
   const cached=lookup(await refresh());
   return cached??lookup(await refresh(true));
  }
- return {discovery,reconcile,notePublisherToken,isClosing,resolveGiftTransport,exportCheckpoint};
+ return {discovery,reconcile,notePublisherToken,isClosing,resolveGiftTransport};
 }
 module.exports={createLivePresence,buildPresence};

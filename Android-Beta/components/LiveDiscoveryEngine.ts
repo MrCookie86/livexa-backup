@@ -14,6 +14,40 @@ export type ActiveLiveHost = {
   liveCoverUrl?: string | null;
 };
 
+// Exact target entry only. RLS reads and authenticated presence verification overlap;
+// no room is returned until all original access facts agree.
+export async function getExactEntryLiveHost(
+  expectedAccount: string, roomName: string, hostId: string, roomId: string
+): Promise<ActiveLiveHost | null> {
+  if (!expectedAccount || expectedAccount === hostId) return null;
+  const { data: initial, error: initialError } = await supabase.auth.getSession();
+  if (initialError || initial.session?.user.id !== expectedAccount) return null;
+  const [connected, roomResult, profileResult] = await Promise.all([
+    getConnectedLiveHostIds(),
+    supabase.from('live_rooms').select('id, room_name, host_id, mode, created_at')
+      .eq('id', roomId).eq('room_name', roomName).eq('host_id', hostId)
+      .eq('status', 'active').is('ended_at', null).maybeSingle(),
+    supabase.from('profiles').select('id, username, display_name, avatar_url').eq('id', hostId).maybeSingle(),
+  ]);
+  if (roomResult.error) throw new Error(roomResult.error.message);
+  if (profileResult.error) throw new Error(profileResult.error.message);
+  const verified = connected.rooms.get(roomId);
+  const row = roomResult.data;
+  if (!row || !verified || verified.hostId !== hostId || verified.roomName !== roomName ||
+      row.id !== roomId || row.host_id !== hostId || row.room_name !== roomName ||
+      !['solo', 'multiGuest', 'pk'].includes(row.mode)) return null;
+  const { data: current, error: currentError } = await supabase.auth.getSession();
+  if (currentError || current.session?.user.id !== expectedAccount) return null;
+  const profile = profileResult.data;
+  const avatar = profile?.avatar_url ?? null;
+  return {
+    roomId, roomName, hostId, mode: row.mode as ActiveLiveHost['mode'],
+    username: profile?.username ?? '', displayName: profile?.display_name ?? 'Live Creator',
+    avatarUrl: avatar && /^https?:\/\//i.test(avatar) ? avatar : null,
+    liveTitle: null, liveTopic: null, liveCoverUrl: null,
+  };
+}
+
 export async function getActiveLiveHosts(
   roomName?: string,
   includeMetadata = false,
@@ -100,7 +134,7 @@ export async function getActiveLiveHosts(
   if (!rooms?.length) return [];
   const exactRooms = rooms.filter(room => {
     const verified = connectedRooms.get(room.id);
-    return verified?.hostId === room.host_id && verified.roomName === room.room_name;
+    return verified !== undefined && verified.hostId === room.host_id && verified.roomName === room.room_name;
   });
   if (!exactRooms.length) return [];
 
