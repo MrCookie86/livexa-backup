@@ -1,6 +1,7 @@
 'use strict';
 // CLIVE01: viewer origin is the selected creator, never inferred from transport.
 const ROOM = /^live-social-[a-zA-Z0-9-]{3,110}$/;
+const {TemporaryLiveRouteError}=require('./livexa-live-recovery-policy.cjs');
 function requireFact(value, message) { if (!value) throw new Error(message); }
 async function one(query) {
   const {data,error}=await query.maybeSingle();
@@ -73,11 +74,18 @@ async function resolveStrictViewerRoute({admin,userClient,roomService,resolveRou
   }
   requireFact(stream.host_id!==actorId,'Own LIVE viewer join prohibited');
   const creatorIds=[...new Set([original.host_id,stream.host_id])];
-  const participants=await roomService.listParticipants(stream.room_name);
+  // Check every creator's privacy before reporting transient media absence.
   for(const creator of creatorIds) {
     const {data:allowed,error}=await userClient.rpc('livexa_can_view_account_content',{p_owner_id:creator});
     requireFact(!error && allowed===true,'LIVE privacy denied');
-    let verified=false;
+  }
+  let participants;
+  try{participants=await roomService.listParticipants(stream.room_name);}
+  catch{throw new TemporaryLiveRouteError();}
+  if(!Array.isArray(participants))throw new TemporaryLiveRouteError();
+  let missing=false;
+  for(const creator of creatorIds) {
+    let verified=false, denied=false;
     for(const p of participants) {
       if(p.permission?.canPublish!==true || p.permission?.hidden===true || isPreview(p.identity) || (p.state!==2 && p.state!=='ACTIVE')) continue;
       const binding=resolveBinding(stream.room_name,p);
@@ -85,11 +93,15 @@ async function resolveStrictViewerRoute({admin,userClient,roomService,resolveRou
       const {data:valid,error:sessionError}=await admin.rpc('livexa_live_session_policy_allowed',{
         p_user_id:creator,p_session_id:binding.sessionId
       });
-      if(sessionError) throw sessionError;
+      if(sessionError||typeof valid!=='boolean')throw new TemporaryLiveRouteError();
       if(valid===true) { verified=true; break; }
+      denied=true;
     }
-    requireFact(verified,'LIVE creator is not connected');
+    if(!verified&&denied)throw new Error('LIVE creator session denied');
+    if(!verified)missing=true;
   }
+  // No token is issued until every creator has verified ACTIVE publishing presence.
+  if(missing)throw new TemporaryLiveRouteError();
   return {originRoomName:original.room_name,originHostId:original.host_id,streamRoomName:stream.room_name,matchId:route.matchId??null};
 }
 module.exports={resolveStrictViewerRoute};

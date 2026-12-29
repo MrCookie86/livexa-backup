@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert, FlatList, Modal, Pressable,
   Text, TextInput, View, ActivityIndicator,

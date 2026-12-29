@@ -1,4 +1,4 @@
-﻿import firebase from './cloud-firebase.cjs';
+import firebase from './cloud-firebase.cjs';
 import worker from './cloud-worker.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { RoomServiceClient } from 'livekit-server-sdk';
@@ -77,5 +77,3 @@ export default {
         });
     }
 };
-
-

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -53,8 +53,8 @@ function RoomGrid({ role, onClose }:{role:'host'|'guest';onClose:()=>void}) {
     price: number;
     icon: string;
     rarity: string;
- 
-  
+
+
     category?: string;
     video?: any;
     duration?: number;
@@ -951,6 +951,3 @@ genericGiftSub:{color:'#fff',fontSize:13,marginTop:7,opacity:0.9},
 giftCaption:{position:'absolute',bottom:96,alignItems:'center'},
 giftTitle:{color:'#ffe08a',fontSize:27,fontWeight:'900',letterSpacing:2,textShadowColor:'#000',textShadowRadius:10},
 giftSub:{color:'#fff',fontSize:13,marginTop:4,opacity:0.9},controlText:{color:'#fff',fontWeight:'700'},end:{color:'#ff6b96',fontWeight:'900'},inviteOverlay:{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:'#0009',zIndex:20,justifyContent:'flex-end'},invitePanel:{backgroundColor:'#151515',borderTopLeftRadius:24,borderTopRightRadius:24,padding:18,paddingBottom:32},inviteHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:6},inviteTitle:{color:'#fff',fontSize:21,fontWeight:'900'},inviteClose:{color:'#fff',fontSize:30},inviteSubtitle:{color:'#999',fontSize:13,marginBottom:14},userRow:{height:58,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:'#292929'},avatar:{width:40,height:40,borderRadius:20,backgroundColor:'#292929',alignItems:'center',justifyContent:'center'},avatarText:{color:'#fff',fontWeight:'900'},userName:{color:'#fff',fontSize:15,fontWeight:'700',flex:1,marginLeft:12},inviteButton:{backgroundColor:'#ff2d72',paddingHorizontal:17,paddingVertical:9,borderRadius:18},inviteButtonText:{color:'#fff',fontWeight:'900'},incomingOverlay:{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:'#000b',zIndex:30,alignItems:'center',justifyContent:'center',padding:24},incomingPanel:{width:'100%',backgroundColor:'#171717',borderRadius:24,padding:22},incomingTitle:{color:'#fff',fontSize:22,fontWeight:'900',marginBottom:8},incomingText:{color:'#bbb',fontSize:15,lineHeight:22,marginBottom:20},incomingActions:{flexDirection:'row',gap:12},rejectButton:{flex:1,backgroundColor:'#292929',paddingVertical:13,borderRadius:22,alignItems:'center'},acceptButton:{flex:1,backgroundColor:'#ff2d72',paddingVertical:13,borderRadius:22,alignItems:'center'},multiGuestOverlay:{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:'rgba(0,0,0,0.48)',zIndex:40,justifyContent:'flex-end'},multiGuestPanel:{backgroundColor:'#101016',borderTopLeftRadius:30,borderTopRightRadius:30,paddingHorizontal:20,paddingTop:10,paddingBottom:32},multiGuestHandle:{width:42,height:4,borderRadius:4,backgroundColor:'#555',alignSelf:'center',marginBottom:18},multiGuestHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},multiGuestTitle:{color:'#fff',fontSize:24,fontWeight:'900'},multiGuestClose:{color:'#fff',fontSize:30,width:38,height:38,borderRadius:19,backgroundColor:'#202027',textAlign:'center',lineHeight:35},multiGuestSub:{color:'#8f8f9c',fontSize:13,marginTop:5,marginBottom:18},multiGuestAction:{flexDirection:'row',alignItems:'center',backgroundColor:'#181820',borderRadius:20,padding:16,marginBottom:10,borderWidth:1,borderColor:'#272732'},multiGuestActionIcon:{width:48,height:48,borderRadius:16,backgroundColor:'#252532',textAlign:'center',lineHeight:48,fontSize:24,color:'#fff',marginRight:14},multiGuestActionTitle:{color:'#fff',fontSize:16,fontWeight:'800'},multiGuestActionSub:{color:'#8f8f9c',fontSize:12,marginTop:4},actionText:{color:'#fff',fontWeight:'900'}});
-
-
-

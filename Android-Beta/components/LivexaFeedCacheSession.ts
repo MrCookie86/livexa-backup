@@ -1,4 +1,4 @@
-// NET01: disk cache is available only after a successful cold-start purge.
+// NET01: private disk cache is enabled only after bootstrap; every playback must still have a live signed lease.
 // Never persist feed rows, signed URLs, or an offline authorization grant.
 let prepared = false;
 let revoked = false;

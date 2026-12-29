@@ -1,163 +1,251 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { Platform, AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import { randomUUID } from 'expo-crypto';
+import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import { useVideoPlayer } from 'expo-video';
 import { isFreshProfileVideoUrl } from './LivexaProfilePlayerPool';
 import { canUseLivexaFeedCache } from './LivexaFeedCacheSession';
-import { bufferHealthy, createOfflineBudget, offlineLength, OFFLINE_MIN_RATE, OFFLINE_WINDOW_LIMIT } from './LivexaOfflineWindowPolicy';
+import { bufferHealthy, offlineLength, OFFLINE_MIN_RATE } from './LivexaOfflineWindowPolicy';
+import { FEED_CACHE_ENTRY_LIMIT, validFeedDiskMeta, feedCacheObject, sameFeedObject, type FeedDiskMeta } from './LivexaFeedDiskPolicy';
+import { feedStartupTrace } from './LivexaFeedStartupTrace';
 
 type FeedPlayer = ReturnType<typeof useVideoPlayer>;
-type Entry = { uri: string; file: File };
-const budget = createOfflineBudget();
-const cacheDirectoryName = 'livexa-session-feed-v1';
-
-function rootDirectory() { return new Directory(Paths.cache, cacheDirectoryName); }
-// Called only at process startup, before playback. Fail closed on cleanup failure.
+type CacheFiles = { video: File; meta: File; partial: File };
+type CacheLease = { uri: string; release: () => void };
+let transferredBudget = 0;
+const transferLimit = 20 * 1024 * 1024;
+const pins = new Map<string, number>();
+const attempted = new Set<string>();
 let diskPrepared = false;
+let directory: Directory | null = null;
+let directoryOwner: string | null = null;
+let transfer: AbortController | null = null;
+const rootDirectory = () => new Directory(Paths.cache, 'livexa-private-feed-v2');
+const safeRemove = (entry: File | Directory) => { try { if (entry.exists) entry.delete(); } catch {} };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// No synchronous bulk deletion or enumeration in the app's startup path.
 export function prepareLivexaOfflineDirectory() {
-  if (Platform.OS !== 'android') return;
-  try {
-    const root = rootDirectory();
-    if (root.exists) root.delete();
-    root.create();
-    diskPrepared = true;
-  } catch { diskPrepared = false; }
+  diskPrepared = Platform.OS === 'android';
 }
-function remove(file: File) { try { if (file.exists) file.delete(); } catch {} }
-function clearDirectory(dir: Directory | null) { try { if (dir?.exists) dir.delete(); } catch {} }
+export function purgeLivexaOfflineCache() {
+  diskPrepared = false;
+  transfer?.abort();
+  directory = null;
+  directoryOwner = null;
+  // Purge after mounted native readers have had a chance to dispose.
+  setTimeout(() => safeRemove(rootDirectory()), 1000);
+  setTimeout(() => safeRemove(rootDirectory()), 5000);
+}
+export function purgeLegacyFeedDirectory() {
+  safeRemove(new Directory(Paths.cache, 'livexa-session-feed-v1'));
+}
+function permitted(owner: string | undefined, lease: string | null): owner is string {
+  return diskPrepared && Platform.OS === 'android' && !!owner && uuid.test(owner) &&
+    !!lease && isFreshProfileVideoUrl(lease) && canUseLivexaFeedCache(owner) &&
+    !!feedCacheObject(lease, process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
+}
+function readMeta(file: File): FeedDiskMeta | null {
+  if (!file.exists || file.size <= 0 || file.size > 1024) return null;
+  try {
+    const meta: unknown = JSON.parse(file.textSync());
+    return validFeedDiskMeta(meta, Date.now()) ? meta : null;
+  } catch { return null; }
+}
+function paths(dir: Directory, key: string): CacheFiles {
+  return { video: new File(dir, key + '.mp4'), meta: new File(dir, key + '.json'), partial: new File(dir, key + '.part') };
+}
+function drop(files: CacheFiles) {
+  if (pins.has(files.video.uri)) return;
+  safeRemove(files.video); safeRemove(files.meta); safeRemove(files.partial);
+}
+function entries(dir: Directory) {
+  const keys = new Set<string>();
+  for (const item of dir.list()) {
+    const key = item instanceof File ? item.name.match(/^([0-9a-f]{64})\.(mp4|json|part)$/)?.[1] : undefined;
+    if (!key) { safeRemove(item); if (item.exists) throw new Error('Cache cleanup failed'); continue; }
+    keys.add(key);
+  }
+  const valid: { files: CacheFiles; meta: FeedDiskMeta }[] = [];
+  for (const key of keys) {
+    const files = paths(dir, key);
+    const meta = readMeta(files.meta);
+    if (!meta || !files.video.exists || files.video.size !== meta.size) {
+      drop(files);
+      if (files.video.exists || files.meta.exists || files.partial.exists) throw new Error('Cache cleanup deferred');
+    } else {
+      safeRemove(files.partial);
+      if (files.partial.exists) throw new Error('Cache cleanup failed');
+      valid.push({ files, meta });
+    }
+  }
+  return valid.sort((a,b) => a.meta.savedAt - b.meta.savedAt);
+}
+function ownerDirectory(owner: string): Directory {
+  if (directory && directoryOwner === owner && directory.exists) return directory;
+  const root = rootDirectory();
+  if (!root.exists) root.create();
+  // No account may read a previous account's directory.
+  for (const item of root.list()) {
+    if (!(item instanceof Directory) || item.name !== owner) {
+      safeRemove(item);
+      if (item.exists) throw new Error('Cache account cleanup failed');
+    }
+  }
+  const next = new Directory(root, owner);
+  if (!next.exists) next.create();
+  const valid = entries(next);
+  while (valid.length > FEED_CACHE_ENTRY_LIMIT) {
+    const old = valid.shift()!.files;
+    drop(old);
+    if (old.video.exists) throw new Error('Cache limit cleanup failed');
+  }
+  directory = next;
+  directoryOwner = owner;
+  return next;
+}
+async function cachePaths(owner: string, lease: string) {
+  const object = feedCacheObject(lease, process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
+  if (!object || !permitted(owner, lease)) return null;
+  const key = await digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([owner, object]));
+  if (!permitted(owner, lease) || !/^[0-9a-f]{64}$/i.test(key)) return null;
+  return { key: key.toLowerCase(), dir: ownerDirectory(owner) };
+}
+async function head(lease: string, signal: AbortSignal): Promise<{ size: number; etag: string } | null> {
+  const response = await fetch(lease, { method: 'HEAD', signal, headers: { 'Cache-Control': 'no-cache' } });
+  const size = offlineLength(response.headers.get('content-length'));
+  const etag = response.headers.get('etag');
+  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if ((type !== 'video/mp4' && type !== 'application/octet-stream') || !response.ok || (response.url && response.url !== lease) || !size || !etag ||
+      !validFeedDiskMeta({ size, etag, savedAt: Date.now() }, Date.now())) return null;
+  return { size, etag };
+}
+// A disk hit is usable ONLY following freshly authorized metadata + a
+// server-signed lease, with strong ETag/size verified by a bounded live HEAD.
+// Nothing on disk is treated as an authorization grant.
+export async function getCachedFeedSource(owner: string | undefined, lease: string): Promise<CacheLease | null> {
+  if (!permitted(owner, lease)) return null;
+  try {
+    const result = await cachePaths(owner, lease);
+    if (!result) return null;
+    const files = paths(result.dir, result.key);
+    const meta = readMeta(files.meta);
+    if (!meta || !files.video.exists || files.video.size !== meta.size) return null;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const verified = await Promise.race([
+      head(lease, controller.signal).catch(() => null),
+      new Promise<null>(resolve => { timer = setTimeout(() => { controller.abort(); resolve(null); }, 650); }),
+    ]).finally(() => { if (timer !== undefined) clearTimeout(timer); });
+    if (!verified || !permitted(owner, lease) || controller.signal.aborted ||
+        !sameFeedObject(meta, verified.size, verified.etag) ||
+        !files.video.exists || files.video.size !== meta.size) return null;
+    const uri = files.video.uri;
+    pins.set(uri, (pins.get(uri) ?? 0) + 1);
+    let released = false;
+    feedStartupTrace('verified_disk_hit');
+    return { uri, release: () => {
+      if (released) return;
+      released = true;
+      const count = (pins.get(uri) ?? 1) - 1;
+      if (count <= 0) pins.delete(uri); else pins.set(uri, count);
+    }};
+  } catch { return null; }
+}
 
-export function useOfflineFeedWindow({
-  candidates, current, ownerId, enabled, player,
-}: {
-  candidates: string[]; current: string | null; ownerId?: string; enabled: boolean; player: FeedPlayer;
-}) {
-  const files = useRef(new Map<string, Entry>());
-  const tried = useRef(new Set<string>());
-  const directory = useRef<Directory | null>(null);
-  const sameOwner = useRef<string | undefined>(undefined);
-  const [, refresh] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
-  const scope = JSON.stringify(candidates);
-  // Retain only this mounted feed's entries; never persist an index or a signed URL.
+// One background fill; never attempt during initial buffering, weak
+// transfer conditions, swipes, backgrounding, or a competing standby load.
+export function usePersistentFeedFill(current: string | null, owner: string | undefined,
+  player: FeedPlayer | null, standby: FeedPlayer | null, needsStandby: boolean, enabled: boolean) {
   useEffect(() => {
-    sameOwner.current = ownerId;
-    return () => {
-      files.current.clear();
-      tried.current.clear();
-      sameOwner.current = undefined;
-      const old = directory.current;
-      directory.current = null;
-      clearDirectory(old);
-    };
-  }, [ownerId]);
-
-  useEffect(() => {
-    if (!enabled || !ownerId || Platform.OS !== 'android' || !diskPrepared || !canUseLivexaFeedCache(ownerId)) return;
-    let cancelled = false;
-    let running = false;
-    let controller: AbortController | null = null;
-    let timedOut = false;
-    let nextStart = Date.now() + 2500;
-    // Scope includes only exact, already authorized, fresh signed URLs.
-    const allowed = new Set<string>(JSON.parse(scope));
-    const prune = () => {
-      let changed = false;
-      for (const [uri, entry] of files.current) {
-        if (!isFreshProfileVideoUrl(uri) || (uri !== current && !allowed.has(uri))) {
-          files.current.delete(uri);
-          remove(entry.file);
-          changed = true;
-        }
-      }
-      if (changed && !cancelled) refresh(v => v + 1);
-    };
+    if (!enabled || !current || !player || !permitted(owner, current)) return;
+    let stopped = false;
+    let finished = false;
+    let mine: AbortController | null = null;
+    const started = Date.now();
     const healthy = () => {
       try {
-        return !cancelled && AppState.currentState === 'active' && sameOwner.current === ownerId &&
-          canUseLivexaFeedCache(ownerId) && !!current && isFreshProfileVideoUrl(current) &&
-          player.status === 'readyToPlay' && player.playing && bufferHealthy(player.bufferedPosition, player.currentTime, player.duration);
+        return !stopped && permitted(owner, current) && AppState.currentState === 'active' &&
+          player.status === 'readyToPlay' && player.playing &&
+          bufferHealthy(player.bufferedPosition, player.currentTime, player.duration) &&
+          (!needsStandby || standby?.status === 'readyToPlay');
       } catch { return false; }
     };
-    const downloadNext = async () => {
-      if (running || inFlight.current || budget.exhausted() || Date.now() < nextStart || !healthy()) return;
-      prune();
-      if (files.current.size >= OFFLINE_WINDOW_LIMIT) return;
-      const uri = Array.from(allowed).find(url => !files.current.has(url) && !tried.current.has(url) && isFreshProfileVideoUrl(url));
-      if (!uri) return;
-      tried.current.add(uri);
-      running = true;
-      inFlight.current = true;
-      timedOut = false;
-      const task = new AbortController();
-      controller = task;
-      let target: File | null = null;
-      let complete = false;
-      let timeout: ReturnType<typeof setTimeout> | null = null;
+    const tick = async () => {
+      if (finished || transfer || transferredBudget >= transferLimit || Date.now() - started < 4000 || !healthy()) return;
+      finished = true;
+      const controller = new AbortController();
+      mine = controller;
+      transfer = controller;
+      let files: CacheFiles | null = null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let speedTimer: ReturnType<typeof setInterval> | undefined;
+      let committed = false;
+      let moved = false;
       try {
-        timeout = setTimeout(() => task.abort(), 2500);
-        const header = await fetch(uri, { method: 'HEAD', signal: task.signal });
-        clearTimeout(timeout); timeout = null;
-        const size = offlineLength(header.headers.get('content-length'));
-        // Refuse unknown/oversize content, redirects and non-success responses.
-        if (!header.ok || !size || (header.url && header.url !== uri) || !healthy() || task.signal.aborted || !budget.reserve(size)) return;
-        if (!directory.current) {
-          const folder = new Directory(rootDirectory(), randomUUID());
-          folder.create();
-          directory.current = folder;
+        const result = await cachePaths(owner, current);
+        if (!result || !healthy() || controller.signal.aborted) return;
+        if (attempted.has(result.key)) return;
+        attempted.add(result.key);
+        while (attempted.size > 128) { const first = attempted.values().next(); if (first.done) break; attempted.delete(first.value); }
+        files = paths(result.dir, result.key);
+        const previous = readMeta(files.meta);
+        if (pins.has(files.video.uri) || (previous && files.video.exists && files.video.size === previous.size)) return;
+        const existing = entries(result.dir);
+        while (existing.length >= FEED_CACHE_ENTRY_LIMIT) {
+          const next = existing.findIndex(entry => !pins.has(entry.files.video.uri));
+          if (next < 0) return;
+          const [old] = existing.splice(next, 1);
+          drop(old.files);
+          if (old.files.video.exists) return;
         }
-        target = new File(directory.current, randomUUID() + '.mp4');
-        setBusy(true);
-        const started = Date.now();
-        let received = 0;
-        timeout = setTimeout(() => { timedOut = true; task.abort(); }, 20000);
-        const speedTimer = setInterval(() => {
-          const elapsed = (Date.now() - started) / 1000;
-          if (!healthy() || (elapsed >= 3 && received / elapsed < OFFLINE_MIN_RATE)) { timedOut = true; task.abort(); }
+        drop(files);
+        timer = setTimeout(() => controller.abort(), 2500);
+        const before = await head(current, controller.signal);
+        clearTimeout(timer); timer = undefined;
+        if (!before || !healthy() || controller.signal.aborted || transferredBudget + before.size > transferLimit) return;
+        // Reserve the entire transfer even if it is aborted.
+        transferredBudget += before.size;
+        let bytes = 0;
+        const transferStarted = Date.now();
+        timer = setTimeout(() => controller.abort(), 20000);
+        speedTimer = setInterval(() => {
+          const elapsed = (Date.now() - transferStarted) / 1000;
+          if (!healthy() || (elapsed >= 3 && bytes / elapsed < OFFLINE_MIN_RATE)) controller.abort();
         }, 500);
-        try {
-          const output = await File.downloadFileAsync(uri, target, {
-            signal: task.signal,
-            onProgress: progress => {
-              received = progress.bytesWritten;
-              if (received > size || !healthy()) task.abort();
-            },
-          });
-          if (!cancelled && !task.signal.aborted && sameOwner.current === ownerId &&
-              canUseLivexaFeedCache(ownerId) && isFreshProfileVideoUrl(uri) &&
-              output.uri === target.uri && output.exists && output.size === size) {
-            files.current.set(uri, { uri, file: output });
-            complete = true;
-            refresh(v => v + 1);
-          }
-        } finally { clearInterval(speedTimer); }
-      } catch { /* Network/cache failures never block primary streaming. */ }
+        const output = await File.downloadFileAsync(current, files.partial, {
+          signal: controller.signal,
+          headers: { 'If-Match': before.etag },
+          onProgress: progress => {
+            bytes = progress.bytesWritten;
+            if (bytes > before.size || !healthy()) controller.abort();
+          },
+        });
+        if (!healthy() || controller.signal.aborted || output.uri !== files.partial.uri ||
+            !output.exists || output.size !== before.size) return;
+        const after = await head(current, controller.signal);
+        if (!after || !healthy() || controller.signal.aborted ||
+            before.etag !== after.etag || before.size !== after.size) return;
+        output.moveSync(files.video);
+        moved = true;
+        const meta: FeedDiskMeta = { ...after, savedAt: Date.now() };
+        files.meta.create();
+        files.meta.write(JSON.stringify(meta));
+        committed = true;
+        feedStartupTrace('disk_fill_complete', transferStarted);
+      } catch { /* Optional cache never interrupts foreground streaming. */ }
       finally {
-        if (timeout !== null) clearTimeout(timeout);
-        if (target && !complete) remove(target);
-        if (controller === task) controller = null;
-        running = false;
-        inFlight.current = false;
-        nextStart = Date.now() + (timedOut ? 15000 : 1700);
-        if (!cancelled) setBusy(false);
+        if (timer !== undefined) clearTimeout(timer);
+        if (speedTimer !== undefined) clearInterval(speedTimer);
+        if (files && !committed) { safeRemove(files.partial); if (moved) drop(files); }
+        if (transfer === controller) transfer = null;
+        mine = null;
       }
     };
-    // Polling reads only local player state. One transfer at a time.
     const pulse = setInterval(() => {
-      prune();
-      if (running && !healthy()) controller?.abort();
-      if (!running) void downloadNext();
-    }, 500);
-    setBusy(false);
-    return () => { cancelled = true; clearInterval(pulse); controller?.abort(); };
-  }, [enabled, ownerId, current, scope, player]);
-
-  const lookup = (uri: string | null) => {
-    if (!enabled || !uri || !ownerId || sameOwner.current !== ownerId ||
-        !diskPrepared || !isFreshProfileVideoUrl(uri) || !canUseLivexaFeedCache(ownerId)) return null;
-    const cached = files.current.get(uri);
-    try { return cached?.file.exists ? cached.file.uri : null; } catch { return null; }
-  };
-  return { lookup, busy };
+      if (mine && !healthy()) mine.abort();
+      if (!mine) void tick();
+    }, 1000);
+    return () => { stopped = true; clearInterval(pulse); mine?.abort(); };
+  }, [current, owner, player, standby, needsStandby, enabled]);
 }

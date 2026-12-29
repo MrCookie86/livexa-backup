@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useRoomContext } from '@livekit/react-native';
-import { ConnectionQuality, RemoteTrackPublication, RoomEvent, Track } from 'livekit-client';
+import { ConnectionQuality, LocalVideoTrack, RemoteTrackPublication, RoomEvent, Track, VideoQuality } from 'livekit-client';
 import { createLiveBandwidthPolicy, liveReceiveDimensions, type LiveBandwidthMode, type LiveLinkQuality } from './LivexaLiveBandwidthPolicy';
 
 function normalizeQuality(value: ConnectionQuality): LiveLinkQuality {
@@ -12,8 +12,7 @@ function normalizeQuality(value: ConnectionQuality): LiveLinkQuality {
   return 'unknown';
 }
 
-// Camera receivers only. LiveKit congestion control, adaptive stream, dynacast,
-// local capture, audio, publication and subscription authorization stay intact.
+// Camera quality ceilings only. Keep SDK congestion control, capture and audio intact.
 export default function LivexaLiveBandwidthBridge() {
   const room = useRoomContext();
   useEffect(() => {
@@ -22,6 +21,8 @@ export default function LivexaLiveBandwidthBridge() {
     let mode: LiveBandwidthMode = 'normal';
     const applied = new WeakMap<RemoteTrackPublication, {mode: LiveBandwidthMode; track: unknown}>();
     const failed = new WeakMap<RemoteTrackPublication, {mode: LiveBandwidthMode; track: unknown}>();
+    const publishApplied = new WeakMap<LocalVideoTrack, LiveBandwidthMode>();
+    const publishFailed = new WeakMap<LocalVideoTrack, LiveBandwidthMode>();
     let stopped = false;
     let warned = false;
     const sync = () => {
@@ -34,6 +35,23 @@ export default function LivexaLiveBandwidthBridge() {
       if (mode !== next) {
         mode = next;
         console.log('[LIVE_BANDWIDTH]', 'receive ceiling', mode);
+      }
+      for (const publication of room.localParticipant.trackPublications.values()) {
+        const track = publication.track;
+        if (publication.source !== Track.Source.Camera || !(track instanceof LocalVideoTrack) ||
+            !track.isSimulcast || !track.sender || publication.isMuted) continue;
+        const previous = publishApplied.get(track);
+        if ((mode === 'normal' && previous === undefined) || previous === mode || publishFailed.get(track) === mode) continue;
+        try {
+          track.setPublishingQuality(mode === 'normal' ? VideoQuality.HIGH :
+            mode === 'medium' ? VideoQuality.MEDIUM : VideoQuality.LOW);
+          publishApplied.set(track, mode);
+          publishFailed.delete(track);
+          console.log('[LIVE_BANDWIDTH]', 'publish ceiling', mode);
+        } catch {
+          publishFailed.set(track, mode);
+          console.warn('[LIVE_BANDWIDTH] SDK publish ceiling unavailable');
+        }
       }
       for (const participant of room.remoteParticipants.values()) {
         for (const publication of participant.trackPublications.values()) {
@@ -69,6 +87,7 @@ export default function LivexaLiveBandwidthBridge() {
     const timer = setInterval(sync, 2000);
     room.on(RoomEvent.ConnectionQualityChanged, localQuality);
     room.on(RoomEvent.TrackSubscribed, sync);
+    room.on(RoomEvent.LocalTrackPublished, sync);
     room.on(RoomEvent.Reconnected, sync);
     room.on(RoomEvent.ConnectionStateChanged, sync);
     sync();
@@ -78,11 +97,18 @@ export default function LivexaLiveBandwidthBridge() {
       appState.remove();
       room.off(RoomEvent.ConnectionQualityChanged, localQuality);
       room.off(RoomEvent.TrackSubscribed, sync);
+      room.off(RoomEvent.LocalTrackPublished, sync);
       room.off(RoomEvent.Reconnected, sync);
       room.off(RoomEvent.ConnectionStateChanged, sync);
       // Full-room bridge lifetime matches room lifetime; on effect teardown restore
       // any ceiling if the room still exists, without subscribing or enabling tracks.
       if (room.state === 'connected') {
+        for (const publication of room.localParticipant.trackPublications.values()) {
+          const track = publication.track;
+          if (track instanceof LocalVideoTrack && publishApplied.has(track) && publishApplied.get(track) !== 'normal') {
+            try { track.setPublishingQuality(VideoQuality.HIGH); } catch {}
+          }
+        }
         for (const participant of room.remoteParticipants.values()) {
           for (const pub of participant.trackPublications.values()) {
             if (!(pub instanceof RemoteTrackPublication) || applied.get(pub)?.mode === undefined || applied.get(pub)?.mode === 'normal' ||

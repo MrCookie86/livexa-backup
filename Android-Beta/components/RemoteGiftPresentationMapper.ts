@@ -1,4 +1,4 @@
-﻿import type { GiftPresentation } from './GiftStudioCatalog';
+import type { GiftPresentation } from './GiftStudioCatalog';
 import type { RemoteGift } from './RemoteGiftCatalogEngine';
 
 const categories = new Set([
@@ -38,4 +38,3 @@ export function mapRemoteGift(
     },
   };
 }
-

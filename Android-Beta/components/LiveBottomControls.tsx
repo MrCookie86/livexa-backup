@@ -116,7 +116,8 @@ export default function LiveBottomControls({
         bottom: bottomOffset,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 5, padding: 5, borderRadius: 20,
+        backgroundColor: 'rgba(8,26,34,0.94)', borderWidth: 1, borderColor: 'rgba(111,220,201,0.30)',
         zIndex: 50,
       }}
     >
@@ -161,7 +162,7 @@ export default function LiveBottomControls({
           setLastRoseTap(now);
           onRose?.(nextCombo);
         }}
-        style={{ display: (hideGifts || hideRoseGift) ? 'none' : 'flex', width: 42, alignItems: 'center', justifyContent: 'center' }}
+        style={{ display: (hideGifts || hideRoseGift || !onRose) ? 'none' : 'flex', width: 42, height: 44, borderRadius: 13, backgroundColor: 'rgba(153,225,199,0.08)', alignItems: 'center', justifyContent: 'center' }}
       >
         <Text style={{ fontSize: 21, lineHeight: 25 }}>
           {String.fromCodePoint(0x1F339)}
@@ -173,7 +174,7 @@ export default function LiveBottomControls({
 
       <Pressable
         onPress={onGift}
-        style={{ display: (hideGifts || hideRoseGift) ? 'none' : 'flex', width: 42, height: 44, borderRadius: 14, backgroundColor: '#087D59', borderWidth: 1, borderColor: '#48D6A0', alignItems: 'center', justifyContent: 'center' }}
+        style={{ display: (hideGifts || hideRoseGift || !onGift) ? 'none' : 'flex', width: 42, height: 44, borderRadius: 14, backgroundColor: '#087D59', borderWidth: 1, borderColor: '#48D6A0', alignItems: 'center', justifyContent: 'center' }}
       >
         <Text style={{ fontSize: 23, lineHeight: 27 }}>
           {String.fromCodePoint(0x1F381)}
@@ -185,7 +186,7 @@ export default function LiveBottomControls({
 
       <Pressable
         onPress={onGuests}
-        style={{ width: 45, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: 4 }] }}
+        style={{ display: onGuests ? 'flex' : 'none', width: 45, height: 44, borderRadius: 13, backgroundColor: 'rgba(153,225,199,0.08)', alignItems: 'center', justifyContent: 'center' }}
       >
         <Ionicons name="people-outline" size={23} color="#E8E8ED" />
         <Text style={{ color: '#D5D5DC', fontSize: 10, fontWeight: '500', marginTop: 2 }}>
@@ -196,7 +197,7 @@ export default function LiveBottomControls({
       {hostMicControl ? <MultiGuestHostMicButton /> : null}
       <Pressable
         onPress={onMore}
-        style={{ display: (hideGifts || viewerKeyboardMode) ? 'none' : 'flex', width: 42, alignItems: 'center', justifyContent: 'center', marginLeft: hostMicControl ? 'auto' : 0 }}
+        style={{ display: (hideGifts || viewerKeyboardMode || !onMore) ? 'none' : 'flex', width: 42, height: 44, borderRadius: 13, backgroundColor: 'rgba(153,225,199,0.08)', alignItems: 'center', justifyContent: 'center', marginLeft: hostMicControl ? 'auto' : 0 }}
       >
         <Ionicons name="ellipsis-horizontal" size={23} color="#FFFFFF" />
         <Text style={{ color: '#D5D5DC', fontSize: 10, fontWeight: '500', marginTop: 2 }}>

@@ -10,7 +10,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useAudioPlayer } from 'expo-audio';
@@ -19,7 +18,7 @@ import ReliableGiftGif from './ReliableGiftGif';
 import LiveSocialVapPlayer from './LiveSocialVapPlayer';
 import { getVapGiftAsset } from './VapGiftAssetRegistry';
 import GreenScreenGiftRenderer from './GreenScreenGiftRenderer';
-import { UniversalGiftOverlayPortal, useUniversalGiftOverlayAvailable } from './UniversalCinematicGiftOverlay';
+import { UniversalGiftOverlayPortal, useUniversalGiftOverlayAvailable, useUniversalGiftCanvasSize } from './UniversalCinematicGiftOverlay';
 import { getUniversalCinematicGiftFrame } from './UniversalGiftFrame';
 export type CinematicGiftPresentation = {
   id: string;
@@ -86,7 +85,7 @@ function CinematicGiftEventRendererCore({
   onVisualReady,
   onCloudVapFallback,
 }: Props) {
-  const screen = useWindowDimensions();
+  const canvas = useUniversalGiftCanvasSize();
   const overlayAvailable = useUniversalGiftOverlayAvailable();
   const scale = useRef(new Animated.Value(0.82)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -314,7 +313,7 @@ function CinematicGiftEventRendererCore({
   }
 
   const universalFrame = overlayAvailable
-    ? getUniversalCinematicGiftFrame(gift.id, screen.width, screen.height)
+    ? getUniversalCinematicGiftFrame(gift.id, canvas.width, canvas.height) ?? (gift.remoteAsset || gift.assetVideoSource || getVapGiftAsset(gift.id) || (gift.durationMs ?? 0) > 3000 ? { position: 'absolute' as const, left: 0, bottom: 0, width: canvas.width, height: canvas.height } : null)
     : null;
   const hasVideo = Boolean(gift.assetVideoSource);
 

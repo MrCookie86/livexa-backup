@@ -1,4 +1,4 @@
-﻿export type GiftSendRecipient = 'host' | 'guest';
+export type GiftSendRecipient = 'host' | 'guest';
 
 export type GiftSendPayload<TGift> = {
   eventId: string;

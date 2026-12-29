@@ -14,6 +14,8 @@ export function startAccountRestriction(
 ) {
   let stopped = false;
   let checking = false;
+  // Cache only a successfully verified, exact access token for this session.
+  let verifiedToken: string | null = null;
 
   const isCurrentSession = async (): Promise<boolean> => {
     if (stopped) return false;
@@ -30,9 +32,9 @@ export function startAccountRestriction(
       return false;
     }
 
-    const claimsResult = await supabase.auth.getClaims(
-      session.access_token
-    );
+    if (verifiedToken !== session.access_token) {
+      verifiedToken = null;
+      const claimsResult = await supabase.auth.getClaims(session.access_token);
 
     if (
       stopped ||
@@ -41,6 +43,9 @@ export function startAccountRestriction(
       claimsResult.data?.claims?.session_id !== sessionId
     ) {
       return false;
+    }
+
+      verifiedToken = session.access_token;
     }
 
     const latest = await supabase.auth.getSession();
@@ -102,6 +107,7 @@ export function startAccountRestriction(
 
   return () => {
     stopped = true;
+    verifiedToken = null;
     clearInterval(timer);
     subscription.remove();
   };

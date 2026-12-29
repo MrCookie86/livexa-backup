@@ -1,3 +1,4 @@
+import { PK_SCORE_TOP, PK_SCORE_HEIGHT, PK_CAMERA_TOP, PK_RANK_HEIGHT, pkRankTop, pkCameraHeight, pkCommentsTop } from './components/LivexaPKLayout';
 import { LivexaGiftBoundaryView } from './components/LivexaGiftBannerGeometry';
 import { createRTG01Refresh } from './components/RTG01Refresh';
 import {PU07HostGlove} from './components/LivexaPKGlove';
@@ -23,6 +24,9 @@ import PKLiveVideoTile from './components/PKLiveVideoTile';
 import PKOpponentGiftReceiver from './components/PKOpponentGiftReceiver';
 import LiveProfileBottomSheet from './components/LiveProfileBottomSheet';
 import LivexaPKMVPResult from './components/LivexaPKMVPResult';
+import {usePKMist} from './components/LivexaPKMist';
+import LivexaPKSlimScoreBar from './components/LivexaPKSlimScoreBar';
+import TimeMakerPulse from './components/TimeMakerPulse';
 import LivexaPKPowerupCelebration from './components/LivexaPKPowerupCelebration';
 import CoinsWalletScreen from './components/CoinsWalletScreen';
 import React, { useEffect, useRef, useState } from 'react';
@@ -73,6 +77,7 @@ import SharedLiveGiftStudio from './components/SharedLiveGiftStudio';
 import WorldwideHostRankingModal from './components/WorldwideHostRankingModal';
 import PKSpeedChallengeTestMode from './components/PKSpeedChallengeTestMode';
 import LivexaSpeedChallengeCenter from './components/LivexaSpeedChallengeCenter';
+import { pkServerNow, pkElapsed, syncPKClock, usePKClock } from './components/PKServerClock';
 import { loadPKVerifiedState, sendVerifiedPKGift, finishVerifiedPKMatchIfDue, createPKGiftRequestId, loadPKWinStreaks, type PKVerifiedState } from './components/PKVerifiedGiftService';
 import { requestPKRematch, getPendingPKInvitations, getPKLiveRoomName, type PKMatch } from './components/PKMatchService';
 import PKIncomingInviteModal from './components/PKIncomingInviteModal';
@@ -213,7 +218,7 @@ function PKPrivateSelfMic({ userId }: { userId: string }) {
         alignItems: 'center', justifyContent: 'center', zIndex: 20 }}
     >
       <View pointerEvents="none" style={{ width: 23, height: 23, borderRadius: 12,
-        backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+        backgroundColor: 'rgba(5,18,24,0.82)', alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={isMicrophoneEnabled ? 'mic-outline' : 'mic-off-outline'}
           size={15} color={isMicrophoneEnabled ? '#FFFFFF' : '#FF6969'} />
       </View>
@@ -799,6 +804,7 @@ export default function PKBattleScreen({
   const paidRequestIdsRef = useRef<Map<string, string>>(new Map());
   const paidGiftInFlightRef = useRef<Set<string>>(new Set());
   const pkRefreshRef = useRef<(() => void) | null>(null);
+  usePKClock(Boolean(liveKitRoomName), verifiedPKState?.match_id);
   // Read authoritative match scores and contributor IDs from Supabase.
   useEffect(() => {
     if (!liveKitRoomName) return;
@@ -814,7 +820,7 @@ export default function PKBattleScreen({
         // A result is settled only by server time and authoritative DB scores.
         if (state.status === 'active' && state.started_at) {
           const startMs = Date.parse(state.started_at);
-          if (Number.isFinite(startMs) && Date.now() >= startMs + 4 * 60 * 1000) {
+          if (Number.isFinite(startMs) && pkServerNow() >= startMs + (240 + (state.time_maker_seconds ?? 0)) * 1000) {
             // A skewed client clock must not hide current scores on early rejection.
             try { state = await finishVerifiedPKMatchIfDue(state.match_id); }
             catch (error) { if (alive) console.warn('[RTG01] Settlement pending:', String(error)); }
@@ -867,7 +873,7 @@ export default function PKBattleScreen({
         if (deadlineTimer !== null) clearTimeout(deadlineTimer);
         deadlineTimer = null;
         if (state.status === 'active' && state.started_at) {
-          const delay = Date.parse(state.started_at) + 240000 - Date.now();
+          const delay = Date.parse(state.started_at) + (240 + (state.time_maker_seconds ?? 0)) * 1000 - pkServerNow();
           if (Number.isFinite(delay) && delay > 0) {
             deadlineTimer = setTimeout(scheduler.request, delay);
           }
@@ -894,7 +900,7 @@ export default function PKBattleScreen({
     const channel = supabase.channel('rtg01-host-' + matchId + '-' + Math.random())
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pk_matches', filter: 'id=eq.' + matchId },
         () => pkRefreshRef.current?.())
-      .subscribe(status => { if (status === 'SUBSCRIBED') pkRefreshRef.current?.(); });
+      .subscribe(status => { if (status === 'SUBSCRIBED') { void syncPKClock(true); pkRefreshRef.current?.(); } });
     return () => { void supabase.removeChannel(channel); };
   }, [liveKitRoomName, verifiedPKState?.match_id]);
   const [pkLevelUpQueue, setPkLevelUpQueue] =
@@ -1520,8 +1526,6 @@ export default function PKBattleScreen({
 
       battleStartedAtRef.current = startedAt;
 
-      lastTapTimeRef.current = 0;
-      lastRightTapTimeRef.current = 0;
 
     }
 
@@ -1578,7 +1582,7 @@ export default function PKBattleScreen({
     setBattleResultVisible(true);
     const resultTimer = setTimeout(() => {
       setBattleResultVisible(false);
-    }, liveKitRoomName ? 5000 : 3000);
+    }, 3000);
     return () => clearTimeout(resultTimer);
 
   }, [battleEnded, liveKitRoomName, verifiedPKState?.match_id, verifiedPKState?.status]);
@@ -1597,13 +1601,7 @@ export default function PKBattleScreen({
 
     const update = () => {
 
-      const nextElapsed = Math.min(
-
-        BATTLE_DURATION_SECONDS,
-
-        Math.max(0, Math.floor((Date.now() - battleStartedAtRef.current) / 1000)),
-
-      );
+      const nextElapsed = pkElapsed(battleStartedAtRef.current, liveKitRoomName ? pkServerNow() : Date.now());
 
 
 
@@ -1630,86 +1628,25 @@ export default function PKBattleScreen({
 
     update();
 
-    const timer = setInterval(update, 1000);
+    const timer = setInterval(update, 200);
 
 
 
     return () => clearInterval(timer);
 
-  }, []);
+  }, [liveKitRoomName]);
 
 
 
   const formatTime = (seconds: number) => {
 
-    const remaining = Math.max(0, BATTLE_DURATION_SECONDS - seconds);
+    const remaining = Math.max(0, BATTLE_DURATION_SECONDS + (liveKitRoomName ? verifiedPKState?.time_maker_seconds ?? 0 : 0) - seconds);
 
     const minutes = Math.floor(remaining / 60);
 
     const secs = remaining % 60;
 
     return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-
-  };
-
-
-
-  const lastTapTimeRef = useRef(0);
-  const lastRightTapTimeRef = useRef(0);
-
-  const doubleTapHeartScale = useRef(new Animated.Value(1)).current;
-
-  const floatingHeartOneY = useRef(new Animated.Value(0)).current;
-
-  const floatingHeartTwoY = useRef(new Animated.Value(0)).current;
-
-  const floatingHeartThreeY = useRef(new Animated.Value(0)).current;
-
-
-
-  const handleDoubleTap = (side: 'left' | 'right') => {
-
-    // Local host camera feedback must never award self-likes or PK points.
-    const now = Date.now();
-
-    const activeTapTimeRef = side === 'left' ? lastTapTimeRef : lastRightTapTimeRef;
-
-    if (activeTapTimeRef.current > 0 && now - activeTapTimeRef.current >= 0 && now - activeTapTimeRef.current <= 300) {
-
-      activeTapTimeRef.current = 0;
-
-      doubleTapHeartScale.setValue(1);
-
-      Animated.sequence([
-
-        Animated.timing(doubleTapHeartScale, { toValue: 1.35, duration: 100, useNativeDriver: true }),
-
-        Animated.timing(doubleTapHeartScale, { toValue: 1, duration: 220, useNativeDriver: true }),
-
-      ]).start();
-
-      floatingHeartOneY.setValue(0);
-
-      floatingHeartTwoY.setValue(0);
-
-      floatingHeartThreeY.setValue(0);
-
-      Animated.parallel([
-
-        Animated.timing(floatingHeartOneY, { toValue: -95, duration: 850, useNativeDriver: true }),
-
-        Animated.timing(floatingHeartTwoY, { toValue: -125, duration: 950, useNativeDriver: true }),
-
-        Animated.timing(floatingHeartThreeY, { toValue: -110, duration: 900, useNativeDriver: true }),
-
-      ]).start();
-
-
-    } else {
-
-      activeTapTimeRef.current = now;
-
-    }
 
   };
 
@@ -1953,6 +1890,8 @@ export default function PKBattleScreen({
 
 
 
+  const mist = usePKMist(liveKitRoomName && verifiedPKState?.status==='active' && !battleEnded && pkCurrentUserId && [verifiedPKState.host_id,verifiedPKState.opponent_id].includes(pkCurrentUserId) ? {matchId:verifiedPKState.match_id,streamRoomName:liveKitRoomName,uid:pkCurrentUserId}:null,true);
+
   // PK_LOCAL_HOST_LEFT_DISPLAY_V1
   const pkSwapSides =
     !!verifiedPKState &&
@@ -1968,11 +1907,7 @@ export default function PKBattleScreen({
     const rightId = pkSwapSides ? verifiedPKState?.host_id : verifiedPKState?.opponent_id;
     const targetId = side === 'left' ? leftId : rightId;
     if (!targetId) return;
-    if (targetId === pkCurrentUserId) {
-      handleDoubleTap(side);
-    } else if (targetId === pkFollowTargetId) {
-      lastTapTimeRef.current = 0;
-      lastRightTapTimeRef.current = 0;
+    if (targetId !== pkCurrentUserId && targetId === pkFollowTargetId) {
       setPkCrystalUserId(targetId);
     }
   };
@@ -1981,30 +1916,6 @@ export default function PKBattleScreen({
     pkSwapSides ? pkRightScore : pkLeftScore;
   const displayPkRightScore =
     pkSwapSides ? pkLeftScore : pkRightScore;
-  const totalScore = displayPkLeftScore + displayPkRightScore;
-
-  const rawLeftRatio = totalScore > 0 ? displayPkLeftScore / totalScore : 0.5;
-
-  const rawRightRatio = totalScore > 0 ? displayPkRightScore / totalScore : 0.5;
-
-  const minVisibleRatio = totalScore > 0 ? 0.08 : 0.5;
-
-  const leftRatioBase = Math.max(minVisibleRatio, rawLeftRatio);
-
-  const rightRatioBase = Math.max(minVisibleRatio, rawRightRatio);
-
-  const ratioTotal = leftRatioBase + rightRatioBase;
-
-  const leftRatio = leftRatioBase / ratioTotal;
-
-  const rightRatio = rightRatioBase / ratioTotal;
-
-  const rawScoreRatio = totalScore > 0 ? displayPkLeftScore / totalScore : 0.5;
-
-  const scoreEmojiLeft = Math.max(10, Math.min(90, (rawScoreRatio * 100) + (displayPkLeftScore >= displayPkRightScore ? 4 : -4)));
-
-
-
   return (
 
     <View style={styles.screen}>
@@ -2032,10 +1943,12 @@ export default function PKBattleScreen({
         userId={pkCrystalUserId}
         onClose={() => setPkCrystalUserId(null)}
       />
-      <LivexaLiveGoalHeader
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
+<LivexaLiveGoalHeader
         roomId={liveGoalRoomId}
         isHost={true}
       />
+</View>
 
       {/* PK_SOLO_MATCHED_HEADER_V1 */}
       <View style={styles.topHeader}>
@@ -2097,14 +2010,9 @@ export default function PKBattleScreen({
           </Pressable>
         )}
 
-        <View style={styles.metaPill}>
-
-          <Ionicons name="planet-outline" size={17} color="#FFFFFF" />
-
-          <Text style={styles.metaText}>Explore</Text>
-
-          <Ionicons name="chevron-forward" size={15} color="#FFFFFF" />
-
+        <View style={styles.weeklyPill} accessibilityLabel={liveLikes.toLocaleString() + ' LIVE likes'}>
+          <Ionicons name="heart" size={14} color="#FF3B62" />
+          <Text numberOfLines={1} style={styles.weeklyTitle}>{liveLikes.toLocaleString()}</Text>
         </View>
 
 
@@ -2120,6 +2028,8 @@ export default function PKBattleScreen({
             streamRoomName={liveKitRoomName}
             uid={pkCurrentUserId}
             studioOpen={sharedGiftStudioVisible}
+            leftMultiplier={(pkSwapSides ? verifiedPKState.opponent_boost : verifiedPKState.host_boost)?.multiplier}
+            rightMultiplier={(pkSwapSides ? verifiedPKState.host_boost : verifiedPKState.opponent_boost)?.multiplier}
           />
       )}
 
@@ -2132,43 +2042,24 @@ export default function PKBattleScreen({
 
           (feverActive || verifiedBoostActive) && styles.scoreBarFever,
 
-          (feverActive || verifiedBoostActive) && { transform: [{ scale: feverPulse }] },
+          (feverActive || verifiedBoostActive) && { opacity: feverPulse.interpolate({inputRange:[1,1.2],outputRange:[1,0.85],extrapolate:'clamp'}) },
 
         ]}
 
       >
 
-        <View style={[styles.scorePink, { width: `${leftRatio * 100}%` }]} />
+        <LivexaPKSlimScoreBar
+          mistSeconds={mist.seconds}
+          left={battleEnded && verifiedPKState?.status === 'ended' ? (pkSwapSides ? verifiedPKState.opponent_score : verifiedPKState.host_score) : displayPkLeftScore}
+          right={battleEnded && verifiedPKState?.status === 'ended' ? (pkSwapSides ? verifiedPKState.host_score : verifiedPKState.opponent_score) : displayPkRightScore}
+        />
 
-        <View style={[styles.scoreBlue, { width: `${rightRatio * 100}%` }]} />
-
-        <View style={styles.scoreLeft}>
-
-          <Text style={styles.scoreValue}>
-
-            {displayPkLeftScore > 0 ? displayPkLeftScore.toLocaleString() : '--'}
-
-          </Text>
-
-        </View>
-
-        <View style={styles.scoreRight}>
-
-          <Text style={styles.scoreValue}>
-
-            {displayPkRightScore > 0 ? displayPkRightScore.toLocaleString() : '--'}
-
-          </Text>
-
-        </View>
-
-        <View style={[styles.scoreEmoji, { left: `${scoreEmojiLeft}%` }]}><Ionicons name="happy-outline" size={25} color="#FFD700" /></View>
-
+        <TimeMakerPulse matchId={verifiedPKState?.match_id} extra={verifiedPKState?.time_maker_seconds ?? 0} active={!battleEnded && verifiedPKState?.status === "active"}/>
         <View style={styles.timerBadge}>
 
           <Text style={styles.timerText}>
 
-            {formatTime(elapsed)}
+            {battleEnded ? "00:00" : formatTime(elapsed)}
 
           </Text>
 
@@ -2177,28 +2068,6 @@ export default function PKBattleScreen({
       </Animated.View>
 
 
-
-      {/* Verified PK boost badges; sourced from Supabase, never from the dev 3x toggle. */}
-      {verifiedPKState?.status === 'active' &&
-       ((verifiedPKState.host_boost?.multiplier ?? 1) > 1 ||
-        (verifiedPKState.opponent_boost?.multiplier ?? 1) > 1) && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 152, left: 10, right: 10,
-          flexDirection: 'row', justifyContent: 'space-between', zIndex: 65 }}>
-          {(['host', 'opponent'] as const).map((side) => {
-            const boost = side === 'host' ? verifiedPKState.host_boost : verifiedPKState.opponent_boost;
-            return (
-              <View key={side} style={{ minWidth: 48, paddingHorizontal: 7, paddingVertical: 3,
-                borderRadius: 9, backgroundColor: boost && boost.multiplier > 1 ? 'rgba(20,15,34,0.88)' : 'transparent' }}>
-                {boost && boost.multiplier > 1 ? (
-                  <Text style={{ color: '#FFD76A', fontSize: 11, fontWeight: '900' }}>
-                    {boost.multiplier}x BOOST
-                  </Text>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-      )}
 
       <LivexaGiftBoundaryView boundary="camera" style={styles.battleArea}>
         <PKLiveKitRoom
@@ -2585,23 +2454,6 @@ export default function PKBattleScreen({
 
 
 
-      <Animated.View pointerEvents="none" style={[styles.floatingHearts, { transform: [{ scale: doubleTapHeartScale }] }]}>
-
-        <Animated.Text style={[styles.floatHeartOne, { transform: [{ translateY: floatingHeartOneY }], opacity: floatingHeartOneY.interpolate({ inputRange: [-95, 0], outputRange: [0, 1] }) }]}>{`\u2665`}</Animated.Text>
-
-        <Animated.Text style={[styles.floatHeartTwo, { transform: [{ translateY: floatingHeartTwoY }], opacity: floatingHeartTwoY.interpolate({ inputRange: [-125, 0], outputRange: [0, 1] }) }]}>{`\u2665`}</Animated.Text>
-
-        <Animated.Text style={[styles.floatHeartThree, { transform: [{ translateY: floatingHeartThreeY }], opacity: floatingHeartThreeY.interpolate({ inputRange: [-110, 0], outputRange: [0, 1] }) }]}>{`\u2665`}</Animated.Text>
-
-      </Animated.View>
-
-
-
-      <Pressable style={styles.heartButton}>
-
-        <Ionicons name="heart" size={24} color="#20E070" />
-
-      </Pressable>
 
 
 
@@ -2633,90 +2485,9 @@ export default function PKBattleScreen({
         />
       )}
 
-      {battleEnded && battleResultVisible && !liveKitRoomName && (
-
-        <View pointerEvents="box-none" style={styles.battleResultOverlay}>
-
-          <View style={styles.battleResultCard}>
-
-            <View style={styles.battleResultCrownWrap}>
-
-              <Ionicons name="trophy" size={32} color="#FFD76A" />
-
-            </View>
-
-            <View style={styles.battleResultHeadingRow}>
-
-              <View style={styles.battleResultLine} />
-
-              <Text style={styles.battleResultTitle}>
-
-                {battleWinner === 'tie' ? 'BATTLE DRAW' : 'BATTLE ENDED'}
-
-              </Text>
-
-              <View style={styles.battleResultLine} />
-
-            </View>
-
-
-
-            <View style={styles.battleResultWinnerRow}>
-
-              <Ionicons name="leaf" size={30} color="#FFD76A" style={styles.battleResultLeafLeft} />
-
-              <Text style={[styles.battleResultWinnerGreen, battleWinner !== 'left' && styles.battleResultWinnerMuted]}>
-
-                {battleWinner === 'left' ? 'YOU' : battleWinner === 'right' ? 'OPPONENT' : 'TIE'}
-
-              </Text>
-
-              {battleWinner !== 'tie' ? (
-
-                <Text style={styles.battleResultWinnerBlue}>WIN</Text>
-
-              ) : null}
-
-              <Ionicons name="leaf" size={30} color="#FFD76A" style={styles.battleResultLeafRight} />
-
-            </View>
-
-
-
-            <View style={styles.battleResultScores}>
-
-              <View style={styles.battleResultScoreBoxLeft}>
-
-                <Text style={styles.battleResultScore}>{pkLeftScore.toLocaleString()}</Text>
-
-              </View>
-
-              <Text style={styles.battleResultVs}>VS</Text>
-
-              <View style={styles.battleResultScoreBoxRight}>
-
-                <Text style={styles.battleResultScore}>{pkRightScore.toLocaleString()}</Text>
-
-              </View>
-
-            </View>
-
-
-
-            <View style={styles.battleResultBottomOrnament}>
-
-              <View style={styles.battleResultGoldLine} />
-
-              <Ionicons name="star" size={13} color="#FFD76A" />
-
-              <View style={styles.battleResultGoldLine} />
-
-            </View>
-
-          </View>
-
-        </View>
-
+      {battleEnded && battleResultVisible && !liveKitRoomName && battleWinner !== null && (
+        <LivexaPKMVPResult leftScore={displayPkLeftScore} rightScore={displayPkRightScore}
+          onProfile={setPkCrystalUserId} />
       )}
 
       <GifterLevelUpCelebration
@@ -3057,27 +2828,29 @@ export default function PKBattleScreen({
     left: 14,
     right: 14,
     bottom: 62,
+    paddingHorizontal: 8, paddingVertical: 5, borderRadius: 20,
+    backgroundColor: 'rgba(8,26,34,0.94)', borderWidth: 1, borderColor: 'rgba(111,220,201,0.30)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     zIndex: 60,
   }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-      <Pressable onPress={() => setPkInviteVisible(true)} hitSlop={10}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <Pressable onPress={() => setPkInviteVisible(true)} style={styles.liveToolbarButton} accessibilityLabel="Invite co-host">
         <Ionicons name="link-outline" size={24} color="#D5D5DF" />
       </Pressable>
 
-      <Pressable onPress={() => onGuests?.()} disabled={!onGuests} hitSlop={10}>
-        <Ionicons name="people-outline" size={24} color={onGuests ? '#D5D5DF' : '#777783'} />
-      </Pressable>
+      {onGuests && <Pressable onPress={onGuests} style={styles.liveToolbarButton} accessibilityLabel="Guests">
+        <Ionicons name="people-outline" size={23} color="#E7F4EF" />
+      </Pressable>}
     </View>
 
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 23 }}>
-      <Pressable onPress={() => onShareLive?.()} disabled={!onShareLive} hitSlop={10}>
-        <Ionicons name="share-social-outline" size={25} color="#D5D5DF" />
-      </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      {onShareLive && <Pressable onPress={onShareLive} style={styles.liveToolbarButton} accessibilityLabel="Share LIVE">
+        <Ionicons name="share-social-outline" size={23} color="#E7F4EF" />
+      </Pressable>}
 
-      <Pressable onPress={() => setPkInteractVisible(true)} hitSlop={10}>
+      <Pressable onPress={() => setPkInteractVisible(true)} style={styles.liveToolbarButton} accessibilityLabel="PK interaction tools">
         <Ionicons name="color-wand-outline" size={24} color="#D5D5DF" />
       </Pressable>
 
@@ -3095,15 +2868,13 @@ export default function PKBattleScreen({
             ]
           );
         }}
-        hitSlop={10}
+        style={[styles.liveToolbarButton, { backgroundColor: 'rgba(255,80,104,0.12)' }]}
+        accessibilityLabel="End PK"
       >
-        <Ionicons name="power-outline" size={25} color="#D5D5DF" />
+        <Ionicons name="power-outline" size={23} color="#FF879A" />
       </Pressable>
 )}
 
-      <Pressable onPress={() => setPkInteractVisible(true)} hitSlop={10}>
-        <Ionicons name="ellipsis-horizontal" size={25} color="#D5D5DF" />
-      </Pressable>
     </View>
   </View>
 ) : (null)}{pkInteractVisible && (
@@ -3231,7 +3002,7 @@ const styles = StyleSheet.create({
     top: 32,
     left: 14,
     right: 14,
-    zIndex: 40,
+    zIndex: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -3297,9 +3068,9 @@ const styles = StyleSheet.create({
   },
   metaRow: {
 
-    position: 'absolute', top: 76, left: 14, right: 14, zIndex: 35,
+    position: 'absolute', top: 76, left: 14, right: 14, zIndex: 60,
 
-    flexDirection: 'row', justifyContent: 'space-between',
+    flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center', gap: 8,
 
   },
 
@@ -3338,11 +3109,11 @@ const styles = StyleSheet.create({
 
   scoreBar: {
 
-    position: 'absolute', top: 124, left: 0, right: 0, height: 22,
+    position: 'absolute', top: PK_SCORE_TOP, left: 0, right: 0, height: PK_SCORE_HEIGHT,
 
-    borderRadius: 8, overflow: 'visible', backgroundColor: '#1769D5',
+    borderRadius: 3, overflow: 'visible', backgroundColor: '#1769D5',
 
-    flexDirection: 'row', zIndex: 30,
+    flexDirection: 'row', zIndex: 60,
 
   },
 
@@ -3350,7 +3121,7 @@ const styles = StyleSheet.create({
 
     position: 'absolute', left: 0, top: 0, bottom: 0,
 
-    backgroundColor: '#078C43', borderTopLeftRadius: 8, borderBottomLeftRadius: 8,
+    backgroundColor: '#087E59', borderTopLeftRadius: 8, borderBottomLeftRadius: 8,
 
   },
 
@@ -3366,7 +3137,7 @@ const styles = StyleSheet.create({
 
   scoreRight: { flex: 1, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 20 },
 
-  scoreValue: { color: '#FFF', fontSize: 17, fontWeight: '900' },
+  scoreValue: { color: '#FFF', fontSize: 13, fontWeight: '900' },
 
   scoreBarFever: {
 
@@ -3380,17 +3151,17 @@ const styles = StyleSheet.create({
 
   },
 
-  scoreEmoji: { position: 'absolute', top: -6, marginLeft: -30, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0, borderColor: 'rgba(255,255,255,0.24)', shadowColor: '#FFFFFF', shadowOpacity: 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 0, zIndex: 50 },
+  scoreEmoji: { position: 'absolute', top: 0, left: '50%', marginLeft: -13, width: 26, height: 18, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0, borderColor: 'rgba(255,255,255,0.24)', shadowColor: '#FFFFFF', shadowOpacity: 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 0, zIndex: 50 },
 
   scoreEmojiText: { fontSize: 27, lineHeight: 32 },
 
   timerBadge: {
 
-    position: 'absolute', top: 18, left: '50%', marginLeft: -47,
+    position: 'absolute', top: -24, left: '50%', marginLeft: -27,
 
-    minWidth: 94, height: 24, paddingHorizontal: 10,
+    width: 54, height: 22, paddingHorizontal: 4,
 
-    borderBottomLeftRadius: 13, borderBottomRightRadius: 13,
+    borderRadius: 11,
 
     backgroundColor: 'rgba(4,24,20,0.88)', alignItems: 'center', justifyContent: 'center',
 
@@ -3406,9 +3177,9 @@ const styles = StyleSheet.create({
 
   battleArea: {
 
-    position: 'absolute', top: 146, left: 0, right: 0,
+    position: 'absolute', top: PK_CAMERA_TOP, left: 0, right: 0,
 
-    height: (width - 18) * 0.94, flexDirection: 'row',
+    height: pkCameraHeight(width), flexDirection: 'row',
 
     overflow: 'hidden', borderRadius: 0, backgroundColor: '#0B0E15',
 
@@ -3468,9 +3239,9 @@ const styles = StyleSheet.create({
 
   winBadgeLeft: {
 
-    position: 'absolute', top: 10, left: 10, minWidth: 82, height: 32,
+    position: 'absolute', top: 10, left: 8, minWidth: 64, height: 24,
 
-    paddingHorizontal: 11, borderRadius: 18, backgroundColor: 'transparent',
+    paddingHorizontal: 8, borderRadius: 12, backgroundColor: 'rgba(5,18,24,0.76)',
 
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)',
 
@@ -3480,9 +3251,9 @@ const styles = StyleSheet.create({
 
   winBadgeRight: {
 
-    position: 'absolute', top: 10, right: 10, minWidth: 82, height: 32,
+    position: 'absolute', top: 10, right: 8, minWidth: 64, height: 24,
 
-    paddingHorizontal: 11, borderRadius: 18, backgroundColor: 'transparent',
+    paddingHorizontal: 8, borderRadius: 12, backgroundColor: 'rgba(5,18,24,0.76)',
 
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)',
 
@@ -3604,9 +3375,9 @@ const styles = StyleSheet.create({
 
   nameBadgeLeft: {
 
-    position: 'absolute', left: 10, bottom: 2, minHeight: 28,
+    position: 'absolute', left: 6, bottom: 5, minHeight: 24, maxWidth: '72%',
 
-    paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'transparent',
+    paddingHorizontal: 8, borderRadius: 12, backgroundColor: 'rgba(5,18,24,0.76)',
 
     flexDirection: 'row', alignItems: 'center',
 
@@ -3614,15 +3385,15 @@ const styles = StyleSheet.create({
 
   nameBadgeRight: {
 
-    position: 'absolute', right: 10, bottom: 2, minHeight: 28,
+    position: 'absolute', right: 6, bottom: 5, minHeight: 24, maxWidth: '90%',
 
-    paddingLeft: 10, paddingRight: 4, borderRadius: 16, backgroundColor: 'transparent',
+    paddingLeft: 8, paddingRight: 6, borderRadius: 12, backgroundColor: 'rgba(5,18,24,0.76)',
 
     flexDirection: 'row', alignItems: 'center', gap: 5,
 
   },
 
-  nameBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '900' },
+  nameBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '900', flexShrink: 1 },
 
   onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#19F45B', marginRight: 6 },
 
@@ -3678,19 +3449,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     right: 12,
-    top: 146 + (width - 18) * 0.94 + 4,
-    height: 34,
+    top: pkRankTop(width),
+    height: PK_RANK_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    zIndex: 54,
+    zIndex: 60,
   },
   commentsArea: {
     position: 'absolute',
     left: 14,
     right: 72,
-    // Start just below the Top-3 row and leave room for five compact comments.
-    top: 146 + (width - 18) * 0.94 + 40,
+    // Keep comments below the Top-3 row, outside the camera.
+    top: pkCommentsTop(width),
     bottom: 104,
     zIndex: 55,
     elevation: 0,
@@ -3756,32 +3527,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
     lineHeight: 21,
-  },
-
-  floatingHearts: {
-
-    position: 'absolute', right: 24, bottom: 198, width: 48, height: 130, zIndex: 16,
-
-    alignItems: 'center', justifyContent: 'flex-end',
-
-  },
-
-  floatHeartOne: { color: '#20E070', fontSize: 25, opacity: 0.78, marginBottom: 8 },
-
-  floatHeartTwo: { color: '#FF5BA8', fontSize: 18, opacity: 0.58, marginRight: 22, marginBottom: 10 },
-
-  floatHeartThree: { color: '#8B7CFF', fontSize: 15, opacity: 0.52, marginLeft: 22 },
-
-
-
-  heartButton: {
-
-    position: 'absolute', right: 18, bottom: 140, width: 48, height: 48,
-
-    borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.42)',
-
-    alignItems: 'center', justifyContent: 'center', zIndex: 18,
-
   },
 
   giftPanelLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 120, justifyContent: 'flex-end' },
@@ -4195,6 +3940,7 @@ const styles = StyleSheet.create({
 
 
 
+  liveToolbarButton: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(153,225,199,0.08)' },
   bottomControlsWrap: { position: 'absolute', left: 8, right: 8, bottom: 18, zIndex: 60 },
 
 });

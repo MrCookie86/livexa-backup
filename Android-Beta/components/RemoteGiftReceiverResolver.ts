@@ -1,4 +1,4 @@
-﻿import { loadRemoteGiftCatalog } from './RemoteGiftCatalogEngine';
+import { loadRemoteGiftCatalog } from './RemoteGiftCatalogEngine';
 import { mapRemoteGift } from './RemoteGiftPresentationMapper';
 import { loadDevTestGift } from './RemoteGiftTestLoader';
 import { loadAdminGiftPreview } from './RemoteGiftAdminPreviewEngine';

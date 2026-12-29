@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Modal, View, Text, Pressable } from 'react-native';
 
 type Props = {
@@ -133,4 +133,3 @@ export default function PremiumEmojiPicker({
     </Modal>
   );
 }
-

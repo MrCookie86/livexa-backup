@@ -1,6 +1,7 @@
+import { PK_RANK_HEIGHT, pkRankTop } from './LivexaPKLayout';
 import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import React, { useEffect, useState } from 'react';
-import { Dimensions, Image, View, Pressable } from 'react-native';
+import { Image, View, Pressable, Dimensions } from 'react-native';
 import LiveProfileBottomSheet from './LiveProfileBottomSheet';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabaseClient';
@@ -8,7 +9,7 @@ import type { ViewerPKState } from './LiveKitTokenClient';
 import LivexaSpeedChallengeCenter from './LivexaSpeedChallengeCenter';
 
 // VIEWER_PK_TOP3_REAL_V1
-const { width } = Dimensions.get('window');
+
 
 type Contributor = {
   sender_id: string;
@@ -19,9 +20,11 @@ type Contributor = {
 export default function ViewerPKTop3({
   pk,
   primaryHostId,
+  ended = false,
 }: {
   pk: ViewerPKState;
   primaryHostId: string;
+  ended?: boolean;
 }) {
   const [mvpProfileUserId, setMvpProfileUserId] = useState<string | null>(null);
   const [avatars, setAvatars] = useState<Record<string, string>>({});
@@ -152,7 +155,7 @@ export default function ViewerPKTop3({
                 <Ionicons
                   name="person"
                   size={17}
-                  color="#FFFFFF"
+                  color={supporter ? "#FFFFFF" : "rgba(255,255,255,0.32)"}
                 />
               )}
             </View>
@@ -172,8 +175,8 @@ export default function ViewerPKTop3({
         position: 'absolute',
         left: 12,
         right: 12,
-        top: 146 + (width - 18) * 0.94 + 4,
-        height: 34,
+        top: pkRankTop(Dimensions.get('window').width),
+        height: PK_RANK_HEIGHT,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -181,7 +184,7 @@ export default function ViewerPKTop3({
       }}
     >
       {renderSide(left, 'left')}
-      <LivexaSpeedChallengeCenter key={pk.matchId} matchId={pk.matchId} leftIsHost={primaryIsHost} />
+      {!ended && <LivexaSpeedChallengeCenter key={pk.matchId} matchId={pk.matchId} leftIsHost={primaryIsHost} />}
       {renderSide(right, 'right')}
     </LivexaGiftBoundaryView>
 

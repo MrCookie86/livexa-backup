@@ -1,4 +1,4 @@
-﻿export type PKMultiplier = 1 | 2 | 3;
+export type PKMultiplier = 1 | 2 | 3;
 export type PKTeam = 'host' | 'guest';
 
 export type PKSpeedChallenge = {

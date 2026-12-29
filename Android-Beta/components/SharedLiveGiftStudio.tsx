@@ -23,11 +23,16 @@ import LivexaPKBackpack, { type BackpackPKContext } from './LivexaPKBackpack';
 type Props = {
   visible: boolean;
   paidComboScope?: string | null;
+  realtimeGiftSend?: boolean;
   backpackPK?: BackpackPKContext | null;
   backpackCreatorId?: string | null;
   backpackOriginRoomName?: string | null;
   boostMode?: boolean;
   boostAvailable?: boolean;
+  mistBusy?: boolean;
+  timeBusy?: boolean;
+  onTimeActivate?: (id:string,uid:string)=>Promise<void>;
+  onMistActivate?: (id:string,uid:string)=>Promise<void>;
   gloveBusy?: boolean;
   gloveActive?: boolean;
   onGloveActivate?: (id:string,uid:string)=>Promise<void>;
@@ -113,7 +118,7 @@ const StudioGiftCard = React.memo(function StudioGiftCard({
   );
 });
 
-export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose, onRechargePress, onSendComment, gifterLifetimeCoins = 0, onGiftSent, onAuthorizeGift, onRendererVisibilityChange, lockedGuestRecipient, hostOnlyRecipient = false, initialGiftId, initialQuantity, onGalleryTakeoverConfirm, devPreviewRoomName, backpackPK, backpackCreatorId, backpackOriginRoomName, boostMode=false, boostAvailable=false, gloveBusy=false, gloveActive=false, onGloveActivate, onGloveRecover }: Props) {
+export default function SharedLiveGiftStudio({ visible, paidComboScope, realtimeGiftSend=false, onClose, onRechargePress, onSendComment, gifterLifetimeCoins = 0, onGiftSent, onAuthorizeGift, onRendererVisibilityChange, lockedGuestRecipient, hostOnlyRecipient = false, initialGiftId, initialQuantity, onGalleryTakeoverConfirm, devPreviewRoomName, backpackPK, backpackCreatorId, backpackOriginRoomName, boostMode=false, boostAvailable=false, gloveBusy=false, gloveActive=false, onGloveActivate, onGloveRecover, mistBusy, onMistActivate, timeBusy, onTimeActivate }: Props) {
   const [selectedGiftId, setSelectedGiftId] = useState('rose');
   const selectionTimingRef = useRef<{ id: string; at: number } | null>(null);
   const selectGift = React.useCallback((id: string) => {
@@ -492,7 +497,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
     // Server-authorized mode: block duplicate taps and never animate/score unpaid gifts.
     if (onAuthorizeGift) {
       const rapid = rapidEnabled && ((!keepOpen && visible) || (keepOpen && !visible && comboCountRef.current > 0 && giftId === selectedGiftId));
-      if (rapid && (!catalogAccountRef.current || paidSendBusyRef.current || rapidPending.current >= 10)) return false;
+      if (rapid && (!catalogAccountRef.current || paidSendBusyRef.current || rapidPending.current >= (realtimeGiftSend ? 8 : 10))) return false;
       if (!rapid && (rapidPending.current > 0 || (!keepOpen && paidSendBusyRef.current))) return false;
       // Never accept a hidden paid combo for a cleared guest or changed room.
       if (keepOpen && !rapid) return false;
@@ -560,7 +565,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
           comboTimerRef.current = null;
         }, 2500);
 
-        if (!keepOpen) onClose();
+        if (!keepOpen && !(rapid && realtimeGiftSend)) onClose();
       };
 
       const showPaymentError = (error: any) => {
@@ -576,7 +581,8 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
       if (rapid) {
         rapidPending.current++;
         setRapidCount(rapidPending.current);
-        paidComboChainRef.current = paidComboChainRef.current.then(submitPaidGift).catch(error => {
+        const work = realtimeGiftSend ? submitPaidGift() : paidComboChainRef.current.then(submitPaidGift);
+        const completion = work.catch(error => {
           if (epoch === rapidEpoch.current) {
             rapidEpoch.current++;
             if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
@@ -590,6 +596,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
           setRapidCount(rapidPending.current);
           if (rapidPending.current === 0) setWalletRefreshKey(key => key + 1);
         });
+        if (!realtimeGiftSend) paidComboChainRef.current = completion;
       } else if (keepOpen) {
         // Process rapid combo taps in order, not simultaneously.
         paidComboChainRef.current = paidComboChainRef.current
@@ -879,7 +886,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
                 <Text style={[styles.categoryText, showBackpack && styles.categoryTextActive]}>Power Pack</Text>
               </Pressable>}
             </ScrollView>
-            {showBackpack && backpackCreatorId && backpackOriginRoomName ? <LivexaPKBackpack key={backpackOriginRoomName+'|'+backpackCreatorId} creatorId={backpackCreatorId} originRoomName={backpackOriginRoomName} pk={backpackPK} onActivate={onGloveActivate} onRecover={onGloveRecover} gloveBusy={gloveBusy} gloveActive={gloveActive}/> : (
+            {showBackpack && backpackCreatorId && backpackOriginRoomName ? <LivexaPKBackpack key={backpackOriginRoomName+'|'+backpackCreatorId} creatorId={backpackCreatorId} originRoomName={backpackOriginRoomName} pk={backpackPK} onActivate={onGloveActivate} onMistActivate={onMistActivate} mistBusy={mistBusy} onTimeActivate={onTimeActivate} timeBusy={timeBusy} onRecover={onGloveRecover} gloveBusy={gloveBusy} gloveActive={gloveActive}/> : (
             <FlatList
               key={category}
               style={styles.gridScroll}
@@ -909,8 +916,8 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
                     sendGift(gift.id);
                   } : undefined}
                   pending={selectedGiftId === gift.id && paidSending}
-                  disabled={selectedGiftId === gift.id && (paidSending || rapidCount >= 10 || (boostMode && !boostAvailable))}
-                  sendLabel={rapidEnabled && comboDemoCount > 0 ? `Combo x${comboDemoCount}` : initialGiftId === gift.id && Number.isSafeInteger(initialQuantity) && initialQuantity! > 0
+                  disabled={selectedGiftId === gift.id && (paidSending || rapidCount >= (realtimeGiftSend ? 8 : 10) || (boostMode && !boostAvailable))}
+                  sendLabel={realtimeGiftSend && rapidCount > 0 ? `Sending ${rapidCount}` : rapidEnabled && comboDemoCount > 0 ? `Combo x${comboDemoCount}` : initialGiftId === gift.id && Number.isSafeInteger(initialQuantity) && initialQuantity! > 0
                     ? `Send x${initialQuantity}` : boostMode ? 'Boost Send' : 'Send'}
                   boostMode={boostMode}
                   boostAvailable={boostAvailable}
@@ -963,7 +970,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, onClose,
           {selectedGiftId !== '' && comboDemoCount > 0 && (
     <Pressable
       style={styles.comboRoundButton}
-      disabled={rapidCount >= 10 || paidSending || (Boolean(onAuthorizeGift) && !rapidEnabled)}
+      disabled={rapidCount >= (realtimeGiftSend ? 8 : 10) || paidSending || (Boolean(onAuthorizeGift) && !rapidEnabled)}
       onPress={() => {
   if (!selectedGiftId) return;
 

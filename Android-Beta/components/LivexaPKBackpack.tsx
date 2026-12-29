@@ -36,7 +36,7 @@ function parseItems(data: unknown): Item[] {
 function groups(items: Item[], now: number, creatorId: string | null): Group[] {
   const result = new Map<string, Group>();
   for (const item of items) {
-    if (!creatorId || item.creator_id !== creatorId || item.expiresAt <= now) continue;
+    if (item.powerup_type === "stun-hammer" || !creatorId || item.creator_id !== creatorId || item.expiresAt <= now) continue;
     const key = item.creator_id + ':' + item.powerup_type;
     const old = result.get(key);
     if (old) {
@@ -59,8 +59,10 @@ function remaining(expiry: number, now: number) {
 }
 
 export type BackpackPKContext = { creatorId: string; endsAt: number; hostId: string; opponentId: string };
-export default function LivexaPKBackpack({creatorId,originRoomName,pk,onActivate,onRecover,gloveBusy=false,gloveActive=false}:{
+export default function LivexaPKBackpack({creatorId,originRoomName,pk,onActivate,onRecover,onMistActivate,onTimeActivate,timeBusy=false,mistBusy=false,gloveBusy=false,gloveActive=false}:{
   creatorId: string; originRoomName: string; pk?:BackpackPKContext|null;onActivate?:(id:string,uid:string)=>Promise<void>;
+  onTimeActivate?:(id:string,uid:string)=>Promise<void>;timeBusy?:boolean;
+  onMistActivate?:(id:string,uid:string)=>Promise<void>;mistBusy?:boolean;
   onRecover?:(uid:string)=>Promise<string>;gloveBusy?:boolean;gloveActive?:boolean;
 }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -166,7 +168,9 @@ export default function LivexaPKBackpack({creatorId,originRoomName,pk,onActivate
             const visual = presentation(item.type);
             const match = item.creator === matchingCreator;
             const glove = item.type==='boosting-glove';
-            const eligible=scoped.items.filter(v=>v.creator_id===item.creator&&v.powerup_type==='boosting-glove'&&v.expiresAt>now).sort((a,b)=>a.expiresAt-b.expiresAt)[0];
+            const mist = item.type==='magic-mist';
+            const time = item.type==='time-maker';
+            const eligible=scoped.items.filter(v=>v.creator_id===item.creator&&v.powerup_type===item.type&&v.expiresAt>now).sort((a,b)=>a.expiresAt-b.expiresAt)[0];
             const knownCreator = scoped.names[item.creator] ?? 'This creator';
             return (
               <View style={[s.card, !match && s.locked]} accessibilityLabel={visual.label + ', ' + knownCreator + ', quantity ' + item.count + ', next expiry ' + remaining(item.nextExpiry, now) + ', ' + (match ? 'Available in this PK' : 'Available for this creator in PK')}>
@@ -175,7 +179,9 @@ export default function LivexaPKBackpack({creatorId,originRoomName,pk,onActivate
                 <Text style={s.name} numberOfLines={2}>{visual.label}</Text>
                 <Text style={s.creator} numberOfLines={1}>{knownCreator}</Text>
                 <Text style={s.expiry} numberOfLines={1}>{remaining(item.nextExpiry, now)} left</Text>
-                <Text style={[s.status, match && s.matched]} numberOfLines={2}>{match ? (glove ? 'Ready' : 'Not enabled') : 'Use in PK'}</Text>
+                <Text style={[s.status, match && s.matched]} numberOfLines={2}>{match ? (glove || mist&&onMistActivate || time&&onTimeActivate ? 'Ready' : 'Not enabled') : 'Use in PK'}</Text>
+                {time&&match&&eligible&&onTimeActivate&&<Pressable accessibilityRole="button" disabled={timeBusy} style={{padding:5,borderRadius:7,backgroundColor:'#276A46',marginTop:4}} onPress={()=>{void onTimeActivate(eligible.id,scoped.uid).catch(e=>Alert.alert('Time-Maker',e?.message||'Activation unavailable')).finally(()=>setRetry(n=>n+1));}}><Text style={{color:'#F5D58A',fontSize:9,fontWeight:'800'}}>{timeBusy?'Wait':'Activate +10s'}</Text></Pressable>}
+                {mist&&match&&eligible&&onMistActivate&&<Pressable accessibilityRole="button" disabled={mistBusy} style={{padding:5,borderRadius:7,backgroundColor:'#276A46',marginTop:4}} onPress={()=>{void onMistActivate(eligible.id,scoped.uid).catch(e=>Alert.alert('Magic Mist',e?.message||'Activation unavailable')).finally(()=>setRetry(n=>n+1));}}><Text style={{color:'#F5D58A',fontSize:9,fontWeight:'800'}}>{mistBusy?'Wait':'Activate'}</Text></Pressable>}
                 {glove&&match&&eligible&&onActivate&&<Pressable accessibilityRole="button" disabled={gloveBusy||gloveActive} style={{padding:5,borderRadius:7,backgroundColor:gloveBusy||gloveActive?'#303A32':'#276A46',marginTop:4}} onPress={()=>{void onActivate(eligible.id,scoped.uid).catch(e=>Alert.alert('Boosting Glove',e?.message||'Activation unavailable')).finally(()=>setRetry(n=>n+1));}}><Text style={{color:'#F5D58A',fontSize:9,fontWeight:'800'}}>{gloveBusy?'Wait':gloveActive?'Active':'Activate'}</Text></Pressable>}
               </View>
             );
@@ -183,7 +189,7 @@ export default function LivexaPKBackpack({creatorId,originRoomName,pk,onActivate
         />
       )}
       {scoped&&onRecover&&<Pressable accessibilityRole="button" onPress={()=>{void onRecover(scoped.uid).then(v=>Alert.alert('Boost receipt',v)).catch(e=>Alert.alert('Boost receipt',e?.message||'Unavailable'));}}><Text style={{color:'#83E9AD',fontSize:10,padding:5}}>Check pending boost receipt</Text></Pressable>}
-      <Text style={s.note}>Expiry shows the next item to expire. Only Boosting Glove is enabled.</Text>
+      <Text style={s.note}>Expiry shows the next item to expire. Boosting Glove, Magic Mist and Time-Maker.</Text>
     </View>
   );
 }

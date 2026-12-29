@@ -5,6 +5,7 @@ const { createPKDoubleTapHandler } = require('./pk-doubletap.cjs');
 const { resolvePKViewerRoute } = require('./pk-viewer-routing.cjs');
 const { resolveStrictViewerRoute } = require('./livexa-strict-viewer-route.cjs');
 const { createLivePresence } = require('./livexa-live-presence.cjs');
+const { GUEST_ABSENCE_GRACE_MS, observeAbsence, absenceDue, pruneAbsence, clearRoomAbsence, TemporaryLiveRouteError } = require('./livexa-live-recovery-policy.cjs');
 const { createVerifiedGiftPublisher } = require('./gift-publisher.cjs');
 
 const required = [
@@ -54,11 +55,13 @@ const livekitRoomService = new RoomServiceClient(
   process.env.LIVEKIT_API_KEY,
   process.env.LIVEKIT_API_SECRET
 );
-const livexaLivePresence = createLivePresence({
-  admin: supabaseAdmin, roomService: livekitRoomService,
-  resolveBinding: livexaResolveParticipantSession,
-  isPreview: livexaIsPreviewIdentity
-});
+const livexaLivePresence = process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true'
+  ? require('./cloud-presence-client.cjs').createPresenceClient()
+  : createLivePresence({
+      admin: supabaseAdmin, roomService: livekitRoomService,
+      resolveBinding: livexaResolveParticipantSession,
+      isPreview: livexaIsPreviewIdentity
+    });
 const sendJSON = (res, status, data) => {
   res.writeHead(status, {
     'Content-Type': 'application/json',
@@ -89,6 +92,7 @@ const handlePKDoubleTap = createPKDoubleTapHandler({
 });
 // AUDIO_GUEST_AUTO_RELEASE_V4
 const audioGuestMissingSinceV4 = new Map();
+const audioGuestReleaseInFlightNET06 = new Set();
 const handleVerifiedGiftPublish = createVerifiedGiftPublisher({
   supabase,
   supabaseAdmin,
@@ -107,7 +111,15 @@ const handleRewardedAdSSV =
 
 let livexaDeviceVerification = null;
 
-function getLivexaDeviceVerification() {
+async function getLivexaDeviceVerification() {
+
+  if (process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true') {
+    const {createConfiguredMessaging}=require('./cloud-firebase.cjs');
+    const messaging=createConfiguredMessaging();
+    // Verify OAuth before creating a device challenge in the database.
+    await messaging.getAccessToken();
+    return require('./push-device-verification.cjs').createPushDeviceVerification(supabaseAdmin,messaging);
+  }
 
   if (livexaDeviceVerification) {
     return livexaDeviceVerification;
@@ -306,7 +318,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const verification =
-        getLivexaDeviceVerification();
+        await getLivexaDeviceVerification();
 
       const result =
         await verification.requestChallenge({
@@ -525,7 +537,7 @@ const server = http.createServer(async (req, res) => {
           await supabaseAdmin
             .from('pk_matches')
             .select(
-              'id, room_id, host_id, opponent_id, status, started_at, ended_at, host_score, opponent_score'
+              'id, room_id, host_id, opponent_id, status, started_at, ended_at, host_score, opponent_score, time_maker_seconds'
             )
             .eq('room_id', sharedRooms[0].id)
             .eq('host_id', invite.inviter_id)
@@ -704,6 +716,7 @@ const server = http.createServer(async (req, res) => {
               opponentId: pk.opponent_id,
               status: pk.status,
               startedAt: pk.started_at,
+              timeMakerSeconds: pk.time_maker_seconds,
               endedAt: pk.ended_at,
               hostScore: Number(pk.host_score) || 0,
               opponentScore: Number(pk.opponent_score) || 0,
@@ -1650,17 +1663,23 @@ const server = http.createServer(async (req, res) => {
       // AUDIO_GUEST_AUTO_RELEASE_V4
       // This state persists between authenticated polling requests.
       const absentSince = audioGuestMissingSinceV4;
-      const now = Date.now();
 
       let connected;
       try {
         connected = await livekitRoomService.listParticipants(roomName);
       } catch (error) {
+        clearRoomAbsence(absentSince, room.id);
         throw new Error(
           'LiveKit presence verification failed: ' + error.message
         );
       }
 
+      if (!Array.isArray(connected)) {
+        clearRoomAbsence(absentSince, room.id);
+        throw new Error('Invalid participant list');
+      }
+      const now = Date.now();
+      pruneAbsence(absentSince, now);
       const connectedIds = new Set(
         connected
           .filter(participant => !livexaIsPreviewIdentity(participant.identity))
@@ -1671,7 +1690,7 @@ const server = http.createServer(async (req, res) => {
       const retainedSeats = [];
 
       for (const seat of seats || []) {
-        const key = `${room.id}:${seat.id}`;
+        const key = `${room.id}:${seat.id}:${seat.guest_user_id}`;
 
         if (connectedIds.has(seat.guest_user_id)) {
           absentSince.delete(key);
@@ -1679,51 +1698,68 @@ const server = http.createServer(async (req, res) => {
           continue;
         }
 
-        if (!absentSince.has(key)) {
-          absentSince.set(key, now);
-        }
-
-        if (now - absentSince.get(key) < 1000) {
+        // NET06: never release a guest before continuous, spaced absence evidence
+        // exceeds the client's recovery budget. Manual leave/remove is unchanged.
+        if (!observeAbsence(absentSince, key, now, GUEST_ABSENCE_GRACE_MS) ||
+            audioGuestReleaseInFlightNET06.has(key)) {
           retainedSeats.push(seat);
           continue;
         }
 
-        // Verify again before modifying database state.
-        const latest = await livekitRoomService.listParticipants(roomName);
+        audioGuestReleaseInFlightNET06.add(key);
+        try {
+          // Verify again before modifying database state.
+          let latest;
+          try {
+            latest = await livekitRoomService.listParticipants(roomName);
+            if (!Array.isArray(latest)) throw new Error('Invalid participant list');
+          } catch (error) {
+            clearRoomAbsence(absentSince, room.id);
+            throw error;
+          }
 
-        if (latest.some(p => matchesLiveAccount(p.identity, seat.guest_user_id))) {
+          if (latest.some(p => matchesLiveAccount(p.identity, seat.guest_user_id))) {
+            absentSince.delete(key);
+            retainedSeats.push(seat);
+            continue;
+          }
+
+          // A concurrent successful poll may have cleared the absence record.
+          if (!absenceDue(absentSince, key, Date.now(), GUEST_ABSENCE_GRACE_MS)) {
+            retainedSeats.push(seat);
+            continue;
+          }
+
+          const { error: revokeError } = await supabaseAdmin
+            .from('live_invites')
+            .update({ status: 'revoked' })
+            .eq('room_name', roomName)
+            .eq('invitee_id', seat.guest_user_id)
+            .eq('invite_type', 'multi_guest')
+            .eq('seat_number', seat.seat_number)
+            .eq('status', 'accepted');
+
+          if (revokeError) throw revokeError;
+
+          const { error: deleteError } = await supabaseAdmin
+            .from('live_audio_guest_seats')
+            .delete()
+            .eq('id', seat.id)
+            .eq('room_id', room.id)
+            .eq('guest_user_id', seat.guest_user_id);
+
+          if (deleteError) throw deleteError;
+
           absentSince.delete(key);
-          retainedSeats.push(seat);
-          continue;
+
+          console.log(
+            'AUDIO_GUEST_AUTO_RELEASE_V4:',
+            roomName,
+            seat.seat_number
+          );
+        } finally {
+          audioGuestReleaseInFlightNET06.delete(key);
         }
-
-        const { error: revokeError } = await supabaseAdmin
-          .from('live_invites')
-          .update({ status: 'revoked' })
-          .eq('room_name', roomName)
-          .eq('invitee_id', seat.guest_user_id)
-          .eq('invite_type', 'multi_guest')
-          .eq('seat_number', seat.seat_number)
-          .eq('status', 'accepted');
-
-        if (revokeError) throw revokeError;
-
-        const { error: deleteError } = await supabaseAdmin
-          .from('live_audio_guest_seats')
-          .delete()
-          .eq('id', seat.id)
-          .eq('room_id', room.id)
-          .eq('guest_user_id', seat.guest_user_id);
-
-        if (deleteError) throw deleteError;
-
-        absentSince.delete(key);
-
-        console.log(
-          'AUDIO_GUEST_AUTO_RELEASE_V4:',
-          roomName,
-          seat.seat_number
-        );
       }
       const ids = retainedSeats.map(s => s.guest_user_id);
       let profiles = [];
@@ -2117,6 +2153,9 @@ const server = http.createServer(async (req, res) => {
           origin: room, streamHint: input?.streamHint
         });
       } catch (error) {
+        if (error instanceof TemporaryLiveRouteError) {
+          return sendJSON(res, 503, { error: 'LIVE creator temporarily unavailable', code: 'LIVE_MEDIA_RECOVERING' });
+        }
         console.warn('[StrictViewerRoute]', error?.message);
         return sendJSON(res, 403, { error: 'LIVE viewer route unavailable' });
       }
@@ -2232,14 +2271,21 @@ const server = http.createServer(async (req, res) => {
 
     // CLIVE03: prevent a new publisher token racing normal disconnect closure.
     if (isPrimaryPublisher && !isPreview) {
-      if (livexaLivePresence.isClosing(authData.user.id)) {
-        return sendJSON(res, 409, { error: 'Previous LIVE is closing; please retry' });
+      if (process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true') {
+        if (!await livexaLivePresence.reservePublisher(authData.user.id)) {
+          return sendJSON(res, 503, { error: 'Previous LIVE is closing; please retry' });
+        }
+      } else {
+        if (livexaLivePresence.isClosing(authData.user.id)) {
+          return sendJSON(res, 503, { error: 'Previous LIVE is closing; please retry' });
+        }
+        livexaLivePresence.notePublisherToken(authData.user.id);
       }
-      livexaLivePresence.notePublisherToken(authData.user.id);
       const { data: currentRoom, error: currentRoomError } = await supabaseAdmin
         .from('live_rooms').select('id').eq('id',room.id)
         .eq('status','active').is('ended_at',null).maybeSingle();
-      if (currentRoomError || !currentRoom) return sendJSON(res, 409, { error: 'LIVE session no longer active' });
+      if (currentRoomError) return sendJSON(res, 503, { error: 'LIVE room verification temporarily unavailable' });
+      if (!currentRoom) return sendJSON(res, 409, { error: 'LIVE session no longer active' });
     }
     const token = new AccessToken(
       process.env.LIVEKIT_API_KEY,
@@ -2586,19 +2632,19 @@ function stopLivexaRewardWorker() {
     return livexaRewardTask || Promise.resolve();
 }
 
-server.once('listening', startLivexaRewardWorker);
+if (process.env.LIVEXA_CLOUDFLARE_RUNTIME !== 'true') { server.once('listening', startLivexaRewardWorker); }
 
 server.once('close', () => {
     void stopLivexaRewardWorker().catch(() => {});
 });
 
-server.once('listening', startLivexaLiveSessionMonitor);
+if (process.env.LIVEXA_CLOUDFLARE_RUNTIME !== 'true') { server.once('listening', startLivexaLiveSessionMonitor); }
 
 server.once('close', () => {
     void stopLivexaLiveSessionMonitor().catch(() => {});
 });
 
-server.once('listening', startLivexaPushWorker);
+if (process.env.LIVEXA_CLOUDFLARE_RUNTIME !== 'true') { server.once('listening', startLivexaPushWorker); }
 
 server.once('close', () => {
 
@@ -2659,17 +2705,22 @@ async function shutdownLivexaServer(signal) {
     }
 }
 
-process.once("SIGINT", () => {
-    void shutdownLivexaServer("SIGINT");
-});
+if (process.env.LIVEXA_CLOUDFLARE_RUNTIME === 'true') {
+  // Cloudflare virtual port, no OS listener or process signal hooks.
+  server.listen(port);
+} else {
+  process.once("SIGINT", () => {
+      void shutdownLivexaServer("SIGINT");
+  });
 
-process.once("SIGTERM", () => {
-    void shutdownLivexaServer("SIGTERM");
-});
+  process.once("SIGTERM", () => {
+      void shutdownLivexaServer("SIGTERM");
+  });
 
-server.listen(port, '0.0.0.0', () => {
-  console.log(`LiveKit Token API listening on port ${port}`);
-});
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`LiveKit Token API listening on port ${port}`);
+  });
+}
 
 // LIVEXA_CENTRAL_SESSION_GUARD_V1
 // LIVEXA_AUXILIARY_POLICY_GUARD_V1

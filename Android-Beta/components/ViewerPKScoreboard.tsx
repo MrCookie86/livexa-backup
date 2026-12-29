@@ -1,20 +1,29 @@
+import { PK_SCORE_TOP, PK_SCORE_HEIGHT } from './LivexaPKLayout';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
+import LivexaPKSlimScoreBar from './LivexaPKSlimScoreBar';
+import TimeMakerPulse from './TimeMakerPulse';
+import { pkServerNow, pkElapsed, usePKClock } from './PKServerClock';
 import type { ViewerPKState } from './LiveKitTokenClient';
 
 // VIEWER_PK_HOST_STYLE_V2
 export default function ViewerPKScoreboard({
   pk,
   primaryHostId,
+  ended = false,
+  mistSeconds = 0,
 }: {
   pk: ViewerPKState;
   primaryHostId: string;
+  ended?: boolean;
+  mistSeconds?: number;
 }) {
-  const [now, setNow] = useState(Date.now());
+  usePKClock(true, pk.matchId);
+  const [now, setNow] = useState(pkServerNow);
 
   useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    setNow(pkServerNow());
+    const timer = setInterval(() => setNow(pkServerNow()), 200);
     return () => clearInterval(timer);
   }, [pk.matchId]);
 
@@ -29,13 +38,9 @@ export default function ViewerPKScoreboard({
     primaryIsHost ? pk.opponentScore : pk.hostScore
   );
 
-  const total = leftScore + rightScore;
-  const leftRatio = total > 0 ? leftScore / total : 0.5;
-  const rightRatio = 1 - leftRatio;
-
   const startedMs = Date.parse(pk.startedAt);
-  const remaining = Number.isFinite(startedMs)
-    ? Math.max(0, 240 - Math.floor((now - startedMs) / 1000))
+  const remaining = ended ? 0 : Number.isFinite(startedMs)
+    ? Math.max(0, 240 + (pk.timeMakerSeconds ?? 0) - pkElapsed(startedMs, now))
     : 0;
 
   const timeText =
@@ -47,57 +52,24 @@ export default function ViewerPKScoreboard({
       pointerEvents="none"
       style={{
         position: 'absolute',
-        top: 124,
+        top: PK_SCORE_TOP,
         left: 0,
         right: 0,
-        height: 22,
+        height: PK_SCORE_HEIGHT,
         zIndex: 30,
       }}
     >
-      <View style={{
-        height: 22,
-        flexDirection: 'row',
-        backgroundColor: '#1769D5',
-        borderRadius: 8,
-        overflow: 'hidden',
-      }}>
-        <View style={{
-          width: `${leftRatio * 100}%`,
-          backgroundColor: '#078C43',
-        }} />
-        <View style={{
-          width: `${rightRatio * 100}%`,
-          backgroundColor: '#1769D5',
-        }} />
-      </View>
+      <LivexaPKSlimScoreBar left={leftScore} right={rightScore} mistSeconds={!ended&&remaining>0?mistSeconds:0}/>
 
+      <TimeMakerPulse matchId={pk.matchId} extra={pk.timeMakerSeconds ?? 0} active={!ended}/>
       <View style={{
         position: 'absolute',
-        top: 0,
-        left: 20,
-        right: 20,
-        height: 22,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}>
-        <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '900' }}>
-          {leftScore > 0 ? leftScore.toLocaleString() : '--'}
-        </Text>
-        <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '900' }}>
-          {rightScore > 0 ? rightScore.toLocaleString() : '--'}
-        </Text>
-      </View>
-
-      <View style={{
-        position: 'absolute',
-        top: 22,
+        top: -24,
         alignSelf: 'center',
-        minWidth: 94,
-        height: 24,
+        width: 54,
+        height: 22,
         backgroundColor: 'rgba(4,24,20,0.88)',
-        borderBottomLeftRadius: 13,
-        borderBottomRightRadius: 13,
+        borderRadius: 11,
         alignItems: 'center',
         justifyContent: 'center',
       }}>

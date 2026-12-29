@@ -1,4 +1,4 @@
-﻿import {DurableObject} from 'cloudflare:workers';
+import {DurableObject} from 'cloudflare:workers';
 import {createClient} from '@supabase/supabase-js';
 import {RoomServiceClient} from 'livekit-server-sdk';
 import scheduler from './cloud-lifecycle-scheduler.cjs';
@@ -45,4 +45,3 @@ async function runJob(env,kind){
   const {createPushEngine}=(await import('./push-notification-engine.cjs')).default;
   return createPushEngine(admin,roomService,{messaging}).runOnce();
 }
-

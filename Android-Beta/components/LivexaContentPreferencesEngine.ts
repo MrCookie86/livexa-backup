@@ -61,8 +61,20 @@ function parseKeywords(value: unknown): string[] {
     .filter(Boolean);
 }
 
-export async function getLivexaFeedKeywords() {
-  const ownerId = await requireOwner();
+export async function getLivexaFeedKeywords(expectedFeedOwner?: string) {
+  // Feed reads already have a verified app session; the RPC independently
+  // enforces p_expected_user_id. Other callers keep remote getUser verification.
+  let ownerId: string;
+  let feedToken: string | undefined;
+  if (expectedFeedOwner) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session || data.session.user.is_anonymous ||
+        data.session.user.id !== expectedFeedOwner) throw new Error('Account verification failed.');
+    ownerId = expectedFeedOwner;
+    feedToken = data.session.access_token;
+  } else {
+    ownerId = await requireOwner();
+  }
 
   const { data, error } = await supabase.rpc(
     'livexa_get_feed_keywords',
@@ -73,7 +85,11 @@ export async function getLivexaFeedKeywords() {
     throw new Error('Unable to load content preferences.');
   }
 
-  await verifySession(ownerId);
+  if (feedToken) {
+    const { data: current, error: currentError } = await supabase.auth.getSession();
+    if (currentError || !current.session || current.session.user.id !== ownerId ||
+        current.session.access_token !== feedToken) throw new Error('Account session changed.');
+  } else await verifySession(ownerId);
 
   return {
     ownerId,

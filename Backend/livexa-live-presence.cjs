@@ -2,7 +2,8 @@
 const {isTimedPKMatch,isBoundPKMatch}=require('./pk-viewer-routing.cjs');
 // CLIVE03: verified exact-room presence, conservative normal LIVE closure.
 const ROOM=/^live-social-[a-zA-Z0-9-]{3,110}$/;
-const GRACE=60000, START_GRACE=90000, CACHE=5000, MAX_ROWS=5000;
+const {HOST_ABSENCE_GRACE_MS,TOKEN_RESERVATION_GRACE_MS,observeAbsence,absenceDue}=require('./livexa-live-recovery-policy.cjs');
+const START_GRACE=90000, CACHE=5000, MAX_ROWS=5000;
 const goodTime=v=>Number.isFinite(Date.parse(v));
 async function pages(make) {
  const all=[];
@@ -63,17 +64,27 @@ function buildPresence(rows,invites,matches,verified,now){
  }
  return {visible,onlineActors,protectedOrigins,sharedRooms,activePKRooms,transports};
 }
-function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Date.now,log=console}){
- const createdAt=clock(),observed=new Set(),missing=new Map(),recentToken=new Map(),closingActors=new Set();
+function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Date.now,log=console,checkpoint=null}){
+ // CW04-D3: persisted evidence survives eviction. Missing samples must be
+ // recollected after a restart; never treat an unobserved gap as continuous absence.
+ const createdAt=checkpoint?.createdAt??clock(),observed=new Set(checkpoint?.observed??[]),
+  missing=new Map(),recentToken=new Map(checkpoint?.recentToken??[]),closingActors=new Set();
+ function exportCheckpoint(){
+  return {version:1,createdAt,observed:[...observed],missing:[...missing],recentToken:[...recentToken]};
+ }
  let snapshot=null,inflight=null;
- function notePublisherToken(actorId){recentToken.set(actorId,clock());}
+ function notePublisherToken(actorId){
+  recentToken.set(actorId,clock());
+  // A verified publisher reservation invalidates that actor's outstanding absence evidence.
+  for(const [id,sample] of missing)if(sample.hostId===actorId)missing.delete(id);
+ }
  function isClosing(actorId){return closingActors.has(actorId);}
- async function scan(){
+ async function scan(observation=null){
   const [rows,invites,matches,rooms]=await Promise.all([
    pages(()=>admin.from('live_rooms').select('id,room_name,host_id,status,created_at,ended_at').eq('status','active').is('ended_at',null)),
    pages(()=>admin.from('live_invites').select('id,room_name,inviter_id,invitee_id,responded_at').eq('invite_type','cohost').eq('status','accepted').is('cohost_ended_at',null)),
    pages(()=>admin.from('pk_matches').select('id,room_id,opponent_live_room_id,host_id,opponent_id,started_at').eq('status','active')),
-   roomService.listRooms()
+   (observation?.empty===true && Number.isFinite(observation.observedAt) && clock()-observation.observedAt>=0 && clock()-observation.observedAt<=1000 ? Promise.resolve([]) : roomService.listRooms())
   ]);
   if(!Array.isArray(rooms))throw Error('Invalid LiveKit room list');
   const verified=new Map(),sessionChecks=new Map();
@@ -101,10 +112,15 @@ function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Da
   const now=clock();
   return {rows,at:now,...buildPresence(rows,invites,matches,verified,now)};
  }
- async function refresh(force=false){
+ async function refresh(force=false,observation=null){
   if(!force && snapshot && clock()-snapshot.at<=CACHE)return snapshot;
   if(inflight)return inflight;
-  inflight=scan().then(value=>{snapshot=value;return value}).catch(e=>{snapshot=null;missing.clear();throw e}).finally(()=>{inflight=null});
+  inflight=scan(observation).then(value=>{
+   snapshot=value;
+   // A successful discovery/gift scan can observe recovery between lifecycle cycles.
+   for(const row of value.rows)if(!safeToClose(row,value,value.at))missing.delete(row.id);
+   return value;
+  }).catch(e=>{snapshot=null;missing.clear();throw e}).finally(()=>{inflight=null});
   return inflight;
  }
  function safeToClose(row,s,now){
@@ -113,11 +129,13 @@ function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Da
   if(!goodTime(row.created_at)||now-Date.parse(row.created_at)<START_GRACE)return false;
   // Do not mass-settle historical orphan rooms after deploying a new worker.
   if(!observed.has(row.id)&&Date.parse(row.created_at)<createdAt)return false;
-  if(recentToken.has(row.host_id)&&now-recentToken.get(row.host_id)<GRACE)return false;
+  if(recentToken.has(row.host_id)&&now-recentToken.get(row.host_id)<TOKEN_RESERVATION_GRACE_MS)return false;
   return true;
  }
- async function reconcile(){
-  const state=await refresh(true),now=clock();
+ async function reconcile(observation=null){
+  // Private lifecycle failure signal. No uncertain sample may carry absence forward.
+  if(observation?.invalid===true){missing.clear();snapshot=null;return;}
+  const state=await refresh(true,observation),now=clock(); if(observation?.empty===true){snapshot=null;}
   const existing=new Set(state.rows.map(r=>r.id));
   for(const id of observed)if(!existing.has(id))observed.delete(id);
   for(const id of missing.keys())if(!existing.has(id))missing.delete(id);
@@ -126,10 +144,10 @@ function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Da
   const due=[];
   for(const row of state.rows){
    if(!safeToClose(row,state,now)){missing.delete(row.id);continue;}
-   const prev=missing.get(row.id);
-   if(!prev){missing.set(row.id,{since:now,count:1});continue;}
-   prev.count++;
-   if(now-prev.since>=GRACE && prev.count>=3)due.push(row);
+   const eligible=observeAbsence(missing,row.id,now,HOST_ABSENCE_GRACE_MS);
+   const sample=missing.get(row.id);
+   if(sample)sample.hostId=row.host_id;
+   if(eligible)due.push(row);
   }
   if(!due.length)return;
   // Recheck complete media + DB state under a local publisher-token guard
@@ -140,7 +158,7 @@ function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Da
    try{
     const fresh=await refresh(true);
     const row=fresh.rows.find(r=>r.id===candidate.id && r.room_name===candidate.room_name && r.host_id===candidate.host_id);
-    if(!row||!safeToClose(row,fresh,clock())){missing.delete(candidate.id);continue;}
+    if(!row||!absenceDue(missing,candidate.id,clock(),HOST_ABSENCE_GRACE_MS)||!safeToClose(row,fresh,clock())){missing.delete(candidate.id);continue;}
     const {data,error}=await admin.from('live_rooms')
       .update({status:'ended',ended_at:new Date(clock()).toISOString()})
       .eq('id',row.id).eq('room_name',row.room_name).eq('host_id',row.host_id)
@@ -168,6 +186,6 @@ function createLivePresence({admin,roomService,resolveBinding,isPreview,clock=Da
   const cached=lookup(await refresh());
   return cached??lookup(await refresh(true));
  }
- return {discovery,reconcile,notePublisherToken,isClosing,resolveGiftTransport};
+ return {discovery,reconcile,notePublisherToken,isClosing,resolveGiftTransport,exportCheckpoint};
 }
 module.exports={createLivePresence,buildPresence};

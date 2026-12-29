@@ -6,8 +6,8 @@ import {
 import { resolveVideoPosts } from './components/LivexaVideoPrivacyEngine';
 import { isFreshProfileVideoUrl } from './components/LivexaProfilePlayerPool';
 import { canUseLivexaFeedCache } from './components/LivexaFeedCacheSession';
-import { useOfflineFeedWindow } from './components/LivexaOfflineFeedWindow';
-import { offlineWindowIndexes } from './components/LivexaOfflineWindowPolicy';
+import { getCachedFeedSource, usePersistentFeedFill } from './components/LivexaOfflineFeedWindow';
+import { feedStartupTrace } from './components/LivexaFeedStartupTrace';
 import { useLivexaWatchHistory } from './components/LivexaActivityEngine';
 import { useLivexaRecommendationWatch } from './components/LivexaRecommendationWatchEngine';
 
@@ -1033,73 +1033,92 @@ type FeedPlayer = ReturnType<typeof useVideoPlayer>;
 function applyFeedBufferPolicy(player: FeedPlayer, playing: boolean) {
   if (Platform.OS !== 'android') return;
   player.bufferOptions = {
-    preferredForwardBufferDuration: playing ? 8 : 2,
-    minBufferForPlayback: 2,
-    maxBufferBytes: playing ? 12 * 1024 * 1024 : 2 * 1024 * 1024,
+    preferredForwardBufferDuration: playing ? 6 : 2,
+    minBufferForPlayback: 0.6,
+    maxBufferBytes: playing ? 10 * 1024 * 1024 : 2 * 1024 * 1024,
     prioritizeTimeOverSizeThreshold: false,
   };
 }
-
-function isTrustedFeedCacheUri(uri: string): boolean {
-  try {
-    const candidate = new URL(uri);
-    const project = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
-    return candidate.protocol === 'https:' && candidate.origin === project.origin &&
-      !candidate.username && !candidate.password && !candidate.hash &&
-      candidate.pathname.startsWith('/storage/v1/object/sign/livexa-video-posts/') &&
-      isFreshProfileVideoUrl(uri);
-  } catch { return false; }
-}
-
-function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, cacheOwner?: string, lease?: string | null) {
+// The slot identity is the authorized lease, NOT the eventual disk filename.
+// Promoting the standby never replaces a ready player merely because a cache
+// download finished. Disk-source failure falls back to the same fresh lease.
+function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, cacheOwner?: string) {
   const [loaded, setLoaded] = useState<string | null>(null);
   const actual = useRef<string | null>(null);
+  const local = useRef<Awaited<ReturnType<typeof getCachedFeedSource>>>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const generation = useRef(0);
   useEffect(() => {
     const token = ++generation.current;
-    // Immediately silence outgoing slot, including during a rapid swipe.
-    if (!playing || actual.current !== uri) player.pause();
+    let fallbackBusy = false;
+    const active = () => generation.current === token;
+    const fresh = () => !!uri && isFreshProfileVideoUrl(uri);
+    if (!playing || actual.current !== uri) {
+      try { player.pause(); } catch {}
+    }
+    const releaseLocal = () => { local.current?.release(); local.current = null; };
+    const remote = async () => {
+      releaseLocal();
+      await player.replaceAsync(uri && fresh() ? { uri, useCaching: false } : null);
+    };
+    const fallback = () => {
+      if (!active() || fallbackBusy || !local.current || actual.current !== uri || !fresh()) return;
+      fallbackBusy = true;
+      queue.current = queue.current.catch(() => {}).then(async () => {
+        if (!active() || !local.current || !fresh()) return;
+        try {
+          await remote();
+          if (active() && fresh() && playing) player.play();
+          feedStartupTrace('disk_source_fallback');
+        } catch {
+          actual.current = null;
+          if (active()) setLoaded(null);
+        }
+      });
+    };
+    const status = player.addListener('statusChange', event => {
+      if (event.status === 'error') fallback();
+    });
     queue.current = queue.current.catch(() => {}).then(async () => {
-      if (generation.current !== token) return;
+      if (!active()) return;
       try {
-        if (uri && lease && !isFreshProfileVideoUrl(lease)) { player.pause(); setLoaded(null); return; }
+        if (uri && !fresh()) { player.pause(); setLoaded(null); return; }
         if (uri) applyFeedBufferPolicy(player, playing);
         if (actual.current !== uri) {
           setLoaded(null);
           player.pause();
           actual.current = null;
+          releaseLocal();
+          const source = uri ? await getCachedFeedSource(cacheOwner, uri) : null;
+          if (!active() || (uri && !fresh()) || (source && !canUseLivexaFeedCache(cacheOwner))) { source?.release(); return; }
+          local.current = source;
           try {
-            await player.replaceAsync(uri ? {
-              uri,
-              useCaching: Platform.OS === 'android' && isTrustedFeedCacheUri(uri) && canUseLivexaFeedCache(cacheOwner),
-            } : null);
+            await player.replaceAsync(uri ? { uri: source?.uri ?? uri, useCaching: false } : null);
           } catch (error) {
-            // A local cache file may be evicted by Android. Fall back only to the
-            // original still-valid server-signed source for this same request.
-            if (!uri?.startsWith('file:') || !lease || !isTrustedFeedCacheUri(lease) ||
-                !canUseLivexaFeedCache(cacheOwner) || generation.current !== token) throw error;
-            await player.replaceAsync({ uri: lease, useCaching: true });
+            if (!local.current || !active() || !fresh()) throw error;
+            await remote();
           }
           actual.current = uri;
         }
-        if (generation.current !== token) return;
+        if (!active()) return;
+        if (uri && (!fresh() || (local.current && !canUseLivexaFeedCache(cacheOwner)))) { player.pause(); releaseLocal(); actual.current = null; setLoaded(null); return; }
         setLoaded(uri);
-        if (playing && uri && (!lease || isFreshProfileVideoUrl(lease))) player.play();
-        else player.pause();
-      } catch (error) {
+        if (playing && uri) player.play(); else player.pause();
+        if (local.current && player.status === 'error') fallback();
+      } catch {
         actual.current = null;
-        if (generation.current === token) {
+        releaseLocal();
+        if (active()) {
           setLoaded(null);
-          console.warn('[SmartFeed] Source preparation failed', error);
+          console.warn('[SmartFeed] Source preparation failed');
         }
       }
     });
-    return () => { generation.current++; };
-  }, [player, uri, playing, cacheOwner, lease]);
-  return loaded === uri && uri !== null ? player : null;
+    return () => { generation.current++; status.remove(); };
+  }, [player, uri, playing, cacheOwner]);
+  useEffect(() => () => { local.current?.release(); local.current = null; }, []);
+  return loaded === uri && uri !== null && isFreshProfileVideoUrl(uri) ? player : null;
 }
-
 function feedVideoUri(item?: FeedItem): string | null {
   return item && !item.id.startsWith('demo-') && item.video ? item.video : null;
 }
@@ -1128,54 +1147,36 @@ function useSmartFeedPlayers(items: FeedItem[], index: number, enabled: boolean,
   const next = useFreshFeedUri(enabled ? feedVideoUri(items[index + 1]) : null);
   const [preloadKey, setPreloadKey] = useState('');
   const key = current && next ? JSON.stringify([index, current, next]) : '';
-  // Only use existing feed authorization for this account; never download push-targeted media.
   const currentOwner = items[index]?.recommendationOwnerId === ownerId ? ownerId : undefined;
   const standbyOwner = items[index + 1]?.recommendationOwnerId === ownerId ? ownerId : undefined;
   const even = index % 2 === 0;
-  const candidates = offlineWindowIndexes(index, items.length).flatMap(i => {
-    const uri = feedVideoUri(items[i]);
-    return uri && ownerId && items[i]?.recommendationOwnerId === ownerId && isTrustedFeedCacheUri(uri) ? [uri] : [];
-  });
-  const offline = useOfflineFeedWindow({
-    candidates, current, ownerId: currentOwner, enabled: enabled && !!currentOwner,
-    player: even ? a : b,
-  });
-  const currentSource = offline.lookup(current) ?? current;
-  const nextLocal = offline.lookup(next);
-  // Avoid a simultaneous full download and speculative remote standby.
-  const standby = key && preloadKey === key ? nextLocal ?? (offline.busy ? null : next) : null;
-  const slotA = useFeedSlot(a, even ? currentSource : standby, even && !!current, even ? currentOwner : standbyOwner, even ? current : next);
-  const slotB = useFeedSlot(b, even ? standby : currentSource, !even && !!current, even ? standbyOwner : currentOwner, even ? next : current);
+  const standby = key && preloadKey === key ? next : null;
+  const slotA = useFeedSlot(a, even ? current : standby, even && !!current, even ? currentOwner : standbyOwner);
+  const slotB = useFeedSlot(b, even ? standby : current, !even && !!current, even ? standbyOwner : currentOwner);
   const active = even ? slotA : slotB;
-
-  // Never compete with an initial/stalled foreground stream. One standby only.
+  const preparedStandby = even ? slotB : slotA;
+  // At most one standby. Start only after foreground playback is ready,
+  // and don't repeatedly tear down the same buffered source on status events.
   useEffect(() => {
-    if (!key || !active) return;
+    if (!key || !active || preloadKey === key) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const stop = () => {
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-    };
+    const stop = () => { if (timer !== null) clearTimeout(timer); timer = null; };
     const check = () => {
-      if (active.status !== 'readyToPlay' || !active.playing) {
-        stop();
-        setPreloadKey(previous => previous === key ? '' : previous);
-        return;
-      }
+      if (active.status !== 'readyToPlay' || !active.playing) { stop(); return; }
       if (timer !== null) return;
       timer = setTimeout(() => {
         timer = null;
         if (active.status === 'readyToPlay' && active.playing) setPreloadKey(key);
-      }, 1200);
+      }, 350);
     };
     const status = active.addListener('statusChange', check);
     const playing = active.addListener('playingChange', check);
     check();
     return () => { stop(); status.remove(); playing.remove(); };
-  }, [active, key]);
+  }, [active, key, preloadKey]);
+  usePersistentFeedFill(current, currentOwner, active, preparedStandby, !!next, enabled && !!currentOwner);
   return active;
 }
-
 type FeedVideoPageProps = {
   item: FeedItem;
   player: FeedPlayer | null;
@@ -1183,6 +1184,7 @@ type FeedVideoPageProps = {
   width: number;
   height: number;
   onDoubleTapLike: () => void;
+  onFirstFrame?: () => void;
   onNotInterested?: () => void;
 };
 
@@ -1193,17 +1195,20 @@ function FeedVideoPage(props: FeedVideoPageProps) {
     const preview = item.thumbnail || (item.id.startsWith('demo-') ? item.video : undefined);
     return (
       <View style={{ width, height, backgroundColor: '#080C10' }}>
-        {preview ? <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+        {preview ? <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} resizeMode="cover" /> :
+          active && item.video ? <LivexaStartupIndicator style={StyleSheet.absoluteFill} size="small" color="#65717A" /> : null}
       </View>
     );
   }
   return <ActiveFeedVideoPage key={item.id + ':' + item.video} {...props} player={props.player} />;
 }
 
-function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapLike, onNotInterested }: FeedVideoPageProps & { player: FeedPlayer }) {
+function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapLike, onNotInterested, onFirstFrame }: FeedVideoPageProps & { player: FeedPlayer }) {
   // This component is keyed by post/source. Never reveal an empty video surface
   // while the native player is preparing its first frame.
   const [firstFrameRendered, setFirstFrameRendered] = useState(false);
+  const enteredAt = useRef(Date.now());
+  const frameLogged = useRef(false);
   const recordWatchFrame = useLivexaWatchHistory(item.id);
 
   const recordRecommendationFrame =
@@ -1301,10 +1306,10 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
         }
       >
         <View style={styles.video} pointerEvents="none">
-          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType={Platform.OS === 'android' ? 'textureView' : undefined} onFirstFrameRender={() => { setFirstFrameRendered(true); recordWatchFrame(); recordRecommendationFrame(); }} />
-          {!firstFrameRendered && item.thumbnail ? (
+          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType={Platform.OS === 'android' ? 'textureView' : undefined} onFirstFrameRender={() => { if (!active) return; setFirstFrameRendered(true); if (!frameLogged.current) { frameLogged.current = true; feedStartupTrace('video_frame', enteredAt.current); onFirstFrame?.(); } recordWatchFrame(); recordRecommendationFrame(); }} />
+          {!firstFrameRendered && (item.thumbnail ? (
             <Image source={{ uri: item.thumbnail }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          ) : null}
+          ) : <LivexaStartupIndicator style={StyleSheet.absoluteFill} size="small" color="#65717A" />)}
         </View>
         <Animated.View
           pointerEvents="none"
@@ -1381,7 +1386,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
       } finally { busy = false; }
     };
 
-    const initialTimer = setTimeout(checkLiveHosts, 1800);
+    const initialTimer = setTimeout(checkLiveHosts, 3500);
 
     const timer = setInterval(() => {
       void checkLiveHosts();
@@ -1506,6 +1511,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
   const [followed, setFollowed] = useState(false);
   const [followRequested, setFollowRequested] = useState(false);
   const [followActionBusy, setFollowActionBusy] = useState(false);
+  const followActionLock = useRef(false);
 
 
 
@@ -2902,6 +2908,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
     useState<'loading' | 'ready' | 'empty' | 'filtered' | 'error'>('loading');
 
   const [feedReloadKey, setFeedReloadKey] = useState(0);
+  const firstFrameCallbackRef = useRef<(() => void) | null>(null);
 
   const recommendationFeedOwnerRef =
     useRef<string | null>(null);
@@ -2924,6 +2931,16 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
   useEffect(() => {
     // LIVEXA_PUSH_POST_LOADING_V1
     let cancelled = false;
+    let deferredTimer: ReturnType<typeof setTimeout> | null = null;
+    let firstFrameSeen = false;
+    let deferredWork: (() => void) | null = null;
+    const runDeferred = () => {
+      if (deferredTimer !== null) clearTimeout(deferredTimer);
+      deferredTimer = null;
+      const work = deferredWork;
+      deferredWork = null;
+      if (!cancelled) work?.();
+    };
 
     async function loadForYouPosts() {
       recommendationFeedOwnerRef.current = null;
@@ -2935,6 +2952,14 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
       setPaginationReady(false);
       const target = pushPostTarget;
       const startupStarted = Date.now();
+      feedStartupTrace('feed_load_started');
+      firstFrameCallbackRef.current = () => {
+        if (cancelled || firstFrameSeen) return;
+        firstFrameSeen = true;
+        feedStartupTrace('first_feed_frame', startupStarted);
+        feedStartupTrace('first_frame_from_process');
+        runDeferred();
+      };
 
       setFeedLoadState('loading');
       setRemoteItems([]);
@@ -2981,7 +3006,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
       recommendationFeedOwnerRef.current =
         feedOwner ?? null;
 
-      if (!feedOwner) {
+      if (initialAuth.error || !feedOwner) {
         throw new Error('Please sign in again.');
       }
 
@@ -3188,7 +3213,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
       // LIVEXA_PERSONALIZED_RANKING_V1
       let rankedFeedUsed = false;
 
-      const queryRankedPosts = async (excludedIds?: string[]) => {
+      const queryRankedPosts = async (excludedIds?: string[], initialLimit = 12) => {
         try {
           const { data: ranking, error: rankingError } =
             await supabase.rpc(
@@ -3201,8 +3226,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
                 p_expected_user_id: feedOwner,
                 p_limit: excludedIds
                   ? Math.min(15, 1000 - excludedIds.length)
-                  : 120,
-
+                  : followingMode ? 120 : initialLimit,
                 ...(excludedIds
                   ? { p_excluded_post_ids: excludedIds }
                   : {}),
@@ -3331,9 +3355,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
             mode: excludedIds ? 'personalized_page' : 'personalized',
             ranked: rankedIds.length,
             accessible: ordered.length,
-            firstPosts: ordered.slice(0, 5).map(
-              post => post.id
-            ),
+            // Do not include post IDs in performance diagnostics.
           });
 
           return {
@@ -3408,21 +3430,19 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
         }
       };
 
-      const [initialPosts, preferenceResult, repostResult] = await Promise.all([
+      // Ranking and content preferences are required. Reposts are optional,
+      // so neither their request nor their response is on the startup path.
+      const [initialPosts, preferenceResult] = await Promise.all([
         target ? queryRecentPosts(30) : queryRankedPosts(),
-        getLivexaFeedKeywords()
+        getLivexaFeedKeywords(feedOwner)
           .then(preferences => ({
             ownerId: preferences.ownerId,
             keywords: preferences.keywords,
             failed: false,
           }))
-          .catch(() => ({
-            ownerId: null,
-            keywords: [] as string[],
-            failed: true,
-          })),
-        loadReposts(),
+          .catch(() => ({ ownerId: null, keywords: [] as string[], failed: true })),
       ]);
+      feedStartupTrace('ranking_and_preferences', startupStarted);
 
       if (cancelled) return;
       const preferencesValid =
@@ -3438,18 +3458,19 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
       let { data, error } = initialPosts;
       const repostById = new Map<string, LivexaReposter>();
-      if (repostResult && preferencesValid && !error) {
-        const byId = new Map(repostResult.posts.map(p => [p.id, p] as const));
-        const additions = repostResult.rows.flatMap(r => {
-          const p = byId.get(r.post_id);
-          if (!p || !repostResult.allowed.has(p.id) || locallyHiddenRef.current.has(p.id) || matchesFeedKeyword(p.caption, keywords)) return [];
-          repostById.set(p.id,r);
-          return [p];
-        });
-        const promoted = additions.slice(0,3);
-        const promotedIds = new Set(promoted.map(p=>p.id));
-        const base = (data ?? []).filter(p=>!promotedIds.has(p.id));
-        data = [...base.slice(0,1), ...promoted, ...base.slice(1)];
+      let expandedRank = false;
+      // A small first batch must not misreport an empty feed when RLS or
+      // keyword filtering removed every item. Fall back to the existing
+      // full ranking once, still via the same server authorization.
+      const expandRank = async () => {
+        expandedRank = true;
+        const extended = await queryRankedPosts(undefined, 120);
+        data = extended.data;
+        error = extended.error;
+      };
+      if (!target && !followingMode && rankedFeedUsed && !error &&
+          !(data ?? []).some(post => !matchesFeedKeyword(post.caption, keywords))) {
+        await expandRank();
       }
 
       if (
@@ -3605,7 +3626,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
 
       // LIVEXA_CONTENT_KEYWORD_FILTER_V1
-      const matchingPosts = data.filter(post =>
+      let matchingPosts = data.filter(post =>
         post.id === target?.postId ||
         (
           !onlyRequestedPost &&
@@ -3618,34 +3639,33 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
         return;
       }
 
-      const firstBatch = target
-        ? matchingPosts
-        : matchingPosts.slice(0, 1);
-
-      let remainingPosts = target
-        ? []
-        : matchingPosts.slice(1);
-
-      let resolvedPosts = target
-        ? await resolveVideoPosts(firstBatch)
-        : await resolveForYouStartupMedia(
-            firstBatch,
-            feedOwner
-          );
-
-      if (cancelled) return;
-
-      if (
-        !resolvedPosts.some(post => !!post.video_url) &&
-        remainingPosts.length
-      ) {
-        resolvedPosts = await resolveForYouStartupMedia(
-          remainingPosts,
-          feedOwner
-        );
-
-        remainingPosts = [];
+      // Sign a small ordered window. If the first object was deleted or
+      // denied, advance in bounded batches rather than blocking on 30 signs.
+      let remainingPosts = target ? [] : matchingPosts.slice(0);
+      let resolvedPosts: typeof matchingPosts = [];
+      if (target) {
+        resolvedPosts = await resolveVideoPosts(matchingPosts);
+      } else {
+        const signNext = async () => {
+          while (!cancelled && remainingPosts.length) {
+            const batch = remainingPosts.slice(0, 3);
+            remainingPosts = remainingPosts.slice(3);
+            const signed = await resolveForYouStartupMedia(batch, feedOwner);
+            if (signed.some(post => !!post.video_url)) return signed;
+          }
+          return [];
+        };
+        resolvedPosts = await signNext();
+        if (!cancelled && !resolvedPosts.length && !expandedRank && rankedFeedUsed && !followingMode) {
+          await expandRank();
+          if (error) throw error;
+          matchingPosts = (data ?? []).filter(post => !matchesFeedKeyword(post.caption, keywords)).slice(0, 30);
+          remainingPosts = matchingPosts.slice();
+          resolvedPosts = await signNext();
+        }
       }
+      if (cancelled) return;
+      feedStartupTrace('initial_media_signed', startupStarted);
 
       const sessionCheck = await supabase.auth.getSession();
 
@@ -3880,12 +3900,12 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
                   return;
                 }
 
-                const [next, preferences] =
+                const [next, preferences]: [Awaited<ReturnType<typeof queryRankedPosts>>, { ownerId: string; keywords: string[] }] =
                   await Promise.all([
                     queryRankedPosts(
                       Array.from(excludedPosts)
                     ),
-                    getLivexaFeedKeywords(),
+                    getLivexaFeedKeywords(feedOwner),
                   ]);
 
                 if (
@@ -4007,54 +4027,57 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
         milliseconds: Date.now() - startupStarted,
       });
 
-      if (!target && remainingPosts.length) {
+      if (!target) {
         const deferred = remainingPosts;
+        deferredWork = () => {
+          void (async () => {
+            try {
+              if (deferred.length) {
+                const rows = await resolveForYouStartupMedia(deferred, feedOwner);
+                const current = await supabase.auth.getSession();
+                if (cancelled || current.error || current.data.session?.user.id !== feedOwner) return;
+                const additions = mapFeedPosts(rows);
+                setRemoteItems(previous => {
+                  if (!previous.length) return previous;
+                  const existing = new Set(previous.map(post => post.id));
+                  return [...previous, ...additions.filter(post => !existing.has(post.id) && !locallyHiddenRef.current.has(post.id))];
+                });
+              }
+            } catch { /* The first authorized page remains playable. */ }
+            finally { if (!cancelled && paginationEnabled) setPaginationReady(true); }
 
-        void resolveForYouStartupMedia(deferred, feedOwner)
-          .then(async rows => {
-            const current = await supabase.auth.getSession();
-
-            if (
-              cancelled ||
-              current.data.session?.user.id !== feedOwner
-            ) return;
-
-            const additions = mapFeedPosts(rows);
-
-            if (paginationEnabled) {
-              setPaginationReady(true);
-            }
-
-            setRemoteItems(previous => {
-              if (!previous.length) return previous;
-
-              const existingIds = new Set(
-                previous.map(post => post.id)
-              );
-
-              return [
-                ...previous,
-                ...additions.filter(
-                  post =>
-                  !existingIds.has(post.id) &&
-                  !locallyHiddenRef.current.has(post.id)
-                ),
-              ];
-            });
-          })
-          .catch(() => {
-            // Initial feed remains usable.
-            if (!cancelled && paginationEnabled) {
-              setPaginationReady(true);
-            }
-          });
+            if (cancelled || followingMode || !preferencesValid || AppState.currentState !== 'active') return;
+            try {
+              const result = await loadReposts();
+              if (!result || cancelled) return;
+              const byId = new Map(result.posts.map(p => [p.id, p] as const));
+              const additions = result.rows.flatMap(r => {
+                const post = byId.get(r.post_id);
+                if (!post || !result.allowed.has(post.id) || locallyHiddenRef.current.has(post.id) ||
+                    matchesFeedKeyword(post.caption, keywords)) return [];
+                repostById.set(post.id, r);
+                return [post];
+              }).slice(0, 3);
+              const rows = await resolveForYouStartupMedia(additions, feedOwner);
+              const current = await supabase.auth.getSession();
+              if (cancelled || current.error || current.data.session?.user.id !== feedOwner) return;
+              const mapped = mapFeedPosts(rows);
+              for (const entry of mapped) excludedPosts.add(entry.id);
+              setRemoteItems(previous => {
+                if (!previous.length) return previous;
+                const existing = new Set(previous.map(post => post.id));
+                // Annotate existing posts without moving the user's active page.
+                return [...previous.map(post => repostById.has(post.id) ? { ...post, reposter: repostById.get(post.id) } : post),
+                  ...mapped.filter(post => !existing.has(post.id) && !locallyHiddenRef.current.has(post.id))];
+              });
+            } catch { /* Repost decorations are noncritical. */ }
+          })();
+        };
+        // If rendering fails, still load the next authorized items; never
+        // permanently suspend pagination waiting for a frame.
+        if (firstFrameSeen) runDeferred();
+        else deferredTimer = setTimeout(runDeferred, 2000);
       }
-
-
-
-
-
-
 
       setActiveIndex(0);
 
@@ -4080,7 +4103,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
 
 
-      await loadActivePostState(mappedItems[0].id, mappedItems[0].userId);
+      // Active-item effect owns engagement state loading (avoid duplicate startup queries).
 
 
 
@@ -4133,6 +4156,9 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
     return () => {
       cancelled = true;
+      if (deferredTimer !== null) clearTimeout(deferredTimer);
+      deferredWork = null;
+      firstFrameCallbackRef.current = null;
     };
   }, [pushPostTarget, feedReloadKey, followingMode]);
 
@@ -4151,9 +4177,10 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
 
 
   const handleFollow = async () => {
-    if (!item?.userId || followActionBusy) return;
+    if (!item?.userId || followActionLock.current) return;
 
     const followingId = item.userId;
+    followActionLock.current = true;
     setFollowActionBusy(true);
 
     try {
@@ -4181,8 +4208,10 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
             : 'follow'
       );
 
-      setFollowed(status === 'following');
-      setFollowRequested(status === 'requested');
+      if (followTargetRef.current === followingId) {
+        setFollowed(status === 'following');
+        setFollowRequested(status === 'requested');
+      }
 
       if (followingMode && status !== 'following') {
         setFeedReloadKey(value => value + 1);
@@ -4190,6 +4219,7 @@ function ActiveFeedVideoPage({ item, player, active, width, height, onDoubleTapL
     } catch (error) {
       console.error('FOR_YOU_FOLLOW_ACTION_ERROR:', error);
     } finally {
+      followActionLock.current = false;
       setFollowActionBusy(false);
     }
   };
@@ -4850,6 +4880,8 @@ ${item.video}`,
 
 
   const item = remoteItem ?? FEED[0];
+  const followTargetRef = useRef(item?.userId);
+  followTargetRef.current = item?.userId;
   const [repostTarget,setRepostTarget]=useState<string|null>(null);
   const [ownRepost,setOwnRepost]=useState<LivexaRepostResult|null>(null);
   useEffect(()=>{setOwnRepost(null);},[item.id]);
@@ -5131,7 +5163,7 @@ ${item.video}`,
         busy = false;
       }
     };
-    const startupTimer = setTimeout(refresh, returnLiveAnchor.current ? 0 : 900);
+    const startupTimer = setTimeout(refresh, returnLiveAnchor.current ? 0 : 2500);
     const timer = setInterval(refresh, 15000);
     return () => { cancelled = true; clearTimeout(startupTimer); clearInterval(timer); };
   }, [liveFeedEnabled, liveFeedOwnerId, feedMode, feedForeground, feedReloadKey]);
@@ -6199,10 +6231,10 @@ ${item.video}`,
         justifyContent: 'center',
       }}>
         {showStartupIndicator && (
-          <LivexaStartupIndicator
-            size="small"
-            color="#65717A"
-          />
+          <>
+            <LivexaStartupIndicator size="small" color="#65717A" />
+            <Text style={{ color: '#A4AEB7', marginTop: 10, fontSize: 13 }}>Loading videos...</Text>
+          </>
         )}
       </View>
     );
@@ -6393,6 +6425,7 @@ ${item.video}`,
             active={feedForeground && !demoAdVisible && !activeLive && page.videoIndex === activeIndex}
             width={width}
             height={pageHeight}
+            onFirstFrame={() => firstFrameCallbackRef.current?.()}
             onNotInterested={
               page.video.recommendationOwnerId
                 ? () => openRecommendationFeedback(page.video)
@@ -7100,7 +7133,7 @@ ${item.video}`,
 
 
 
-        <Pressable style={styles.profileAction} onPress={handleFollow}>
+        <Pressable style={styles.profileAction} onPress={handleFollow} disabled={followActionBusy} accessibilityState={{ busy: followActionBusy, disabled: followActionBusy }}>
 
 
 
@@ -7183,7 +7216,7 @@ ${item.video}`,
 
 
 
-            <Text style={styles.followPlus} textBreakStrategy="simple">{followed ? '\u2713' : followRequested ? '\u2026' : '+'}</Text>
+            <Text style={styles.followPlus} textBreakStrategy="simple">{followActionBusy ? '\u2026' : followed ? '\u2713' : followRequested ? '\u2026' : '+'}</Text>
 
 
 

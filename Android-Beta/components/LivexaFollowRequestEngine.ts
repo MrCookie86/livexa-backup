@@ -18,6 +18,14 @@ async function verifyUser(expectedUserId: string) {
   }
 }
 
+// Response ownership check only; authorization remains server-side.
+async function verifyResponseOwner(expectedUserId: string) {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || data.session?.user.id !== expectedUserId) {
+    throw new Error('Please sign in again.');
+  }
+}
+
 export async function getFollowStatus(
   expectedUserId: string,
   targetId: string
@@ -47,7 +55,7 @@ export async function getFollowStatus(
   if (relation.error) throw relation.error;
   if (request.error) throw request.error;
 
-  await verifyUser(expectedUserId);
+  await verifyResponseOwner(expectedUserId);
 
   if (relation.data) return 'following';
   if (request.data) return 'requested';
@@ -87,7 +95,7 @@ export async function performFollowAction(
 
     if (error) throw error;
 
-    await verifyUser(expectedUserId);
+    await verifyResponseOwner(expectedUserId);
 
     if (
       data !== 'following' &&
@@ -120,7 +128,7 @@ export async function respondFollowRequest(
 
   if (error) throw error;
 
-  await verifyUser(expectedUserId);
+  await verifyResponseOwner(expectedUserId);
 
   if (
     data !== 'accepted' &&

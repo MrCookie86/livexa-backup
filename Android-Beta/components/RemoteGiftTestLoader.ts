@@ -1,4 +1,4 @@
-﻿import { supabase } from '../supabaseClient';
+import { supabase } from '../supabaseClient';
 import type { RemoteGift } from './RemoteGiftCatalogEngine';
 
 export async function loadDevTestGift(

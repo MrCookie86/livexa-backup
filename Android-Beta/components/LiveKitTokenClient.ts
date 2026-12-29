@@ -217,6 +217,7 @@ export type ViewerPKState = {
   opponentId: string;
   status: 'active';
   startedAt: string;
+  timeMakerSeconds?: number;
   endedAt: string | null;
   hostScore: number;
   opponentScore: number;
@@ -357,6 +358,46 @@ export async function postPU06Glove(action:'state'|'activate'|'send'|'receipt'|'
     });
     const value=await response.json();
     if(!response.ok)throw Error(typeof value?.error==='string'?value.error:'Glove unavailable');
+    const check=await supabase.auth.getSession();
+    if(check.error||check.data.session?.user.id!==uid)throw Error('Account changed.');
+    return {uid,data:value};
+  }finally{clearTimeout(timer);}
+}
+
+export async function postPKMist(action:'state'|'activate'|'host-display', body:object, expectedUid?:string){
+  const {data,error}=await supabase.auth.getSession();
+  const session=data.session;
+  if(error||!session?.access_token||!session.user.id||session.user.is_anonymous||(expectedUid&&session.user.id!==expectedUid))throw Error('Sign in again.');
+  const uid=session.user.id;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const response=await fetch(TOKEN_API_URL+'/api/pk/mist/'+action,{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+      body:JSON.stringify(body),signal:controller.signal
+    });
+    const value=await response.json();
+    if(!response.ok)throw Error(typeof value?.error==='string'?value.error:'Magic Mist unavailable');
+    const check=await supabase.auth.getSession();
+    if(check.error||check.data.session?.user.id!==uid)throw Error('Account changed.');
+    return {uid,data:value};
+  }finally{clearTimeout(timer);}
+}
+
+export async function postPKTime( body:object, expectedUid?:string){
+  const {data,error}=await supabase.auth.getSession();
+  const session=data.session;
+  if(error||!session?.access_token||!session.user.id||session.user.is_anonymous||(expectedUid&&session.user.id!==expectedUid))throw Error('Sign in again.');
+  const uid=session.user.id;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const response=await fetch(TOKEN_API_URL+'/api/pk/time/activate',{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+      body:JSON.stringify(body),signal:controller.signal
+    });
+    const value=await response.json();
+    if(!response.ok)throw Error(typeof value?.error==='string'?value.error:'Time-Maker unavailable');
     const check=await supabase.auth.getSession();
     if(check.error||check.data.session?.user.id!==uid)throw Error('Account changed.');
     return {uid,data:value};

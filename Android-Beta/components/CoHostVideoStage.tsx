@@ -1,3 +1,5 @@
+import { PK_CAMERA_TOP, pkCameraHeight } from './LivexaPKLayout';
+import { cinematicCameraEnd } from './UniversalGiftFrame';
 import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import { getFollowStatus, performFollowAction } from './LivexaFollowRequestEngine';
 
@@ -29,6 +31,7 @@ type Props = {
   hostId: string;
   opponentId: string;
   forceHostLeft?: boolean;
+  pkLayout?: boolean;
   primaryHostId?: string | null;
   primaryTapScope?: string | null;
   onPrimaryVideoTap?: () => void;
@@ -38,7 +41,7 @@ type Props = {
 };
 
 // COHOST_REAL_NAMES_V1
-export default function CoHostVideoStage({ hostId, opponentId, onOpenHostProfile, forceHostLeft = false, giftBadgeHostId, giftBadgeExcludeRoomName, primaryHostId, primaryTapScope, onPrimaryVideoTap }: Props) {
+export default function CoHostVideoStage({ hostId, opponentId, onOpenHostProfile, forceHostLeft = false, pkLayout = false, giftBadgeHostId, giftBadgeExcludeRoomName, primaryHostId, primaryTapScope, onPrimaryVideoTap }: Props) {
   // COHOST_REAL_DP_FALLBACK_V1
   const [names, setNames] = useState<Record<string, string>>({});
   const [avatars, setAvatars] = useState<Record<string, string>>({});
@@ -355,7 +358,7 @@ export default function CoHostVideoStage({ hostId, opponentId, onOpenHostProfile
 
   // COHOST_FOLLOW_TOUCH_FIX_V1
   return (
-    <LivexaGiftBoundaryView boundary="camera" style={styles.stage}>
+    <LivexaGiftBoundaryView boundary="camera" style={[styles.stage, pkLayout && {top: PK_CAMERA_TOP, height: pkCameraHeight(width)}]}>
       <View style={styles.panel}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {renderHostMedia(leftTrack, leftId)}
@@ -418,7 +421,7 @@ const styles = StyleSheet.create({
     top: 146,
     left: 0,
     right: 0,
-    height: (width - 18) * 0.94,
+    height: cinematicCameraEnd(width) - 180,
     flexDirection: 'row',
     overflow: 'hidden',
     backgroundColor: '#0B0E15',
@@ -451,7 +454,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 12,
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(5,18,24,0.76)',
   },
   nameText: {
     color: '#FFFFFF',

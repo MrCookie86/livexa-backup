@@ -311,11 +311,11 @@ async function livexaEnforceSinglePublisher(roomName, joined) {
   }
 }
 
-async function livexaReconcileRoomPublishers(roomName) {
+async function livexaReconcileRoomPublishers(roomName, snapshot) {
   if (livexaLiveSessionStopped) return;
 
   const participants =
-    await livekitRoomService.listParticipants(roomName);
+    snapshot ?? await livekitRoomService.listParticipants(roomName);
 
   const groups = new Map();
 
@@ -351,17 +351,29 @@ async function livexaReconcileRoomPublishers(roomName) {
 // Same full-room verification and publisher reconciliation as D3 Node monitor.
 // Reconcile even when no rooms exist (required for ghost cleanup).
 return async function runLive(){
-  const rooms=await livekitRoomService.listRooms();
+  const observedAt=Date.now();
+  let rooms;
+  try{
+    rooms=await livekitRoomService.listRooms();
+    if(!Array.isArray(rooms))throw Error('Invalid LiveKit room list');
+  }catch(error){
+    await presence.reconcile({invalid:true});
+    throw error;
+  }
   const active=rooms.filter(room=>room.name?.startsWith('live-social-'));
   let failed=false;
   for(const room of active){
     try{
-      await livexaVerifyRoomSessions(room.name,await livekitRoomService.listParticipants(room.name));
-      await livexaReconcileRoomPublishers(room.name);
+      const snapshot = await livekitRoomService.listParticipants(room.name);
+      await livexaVerifyRoomSessions(room.name,snapshot);
+      await livexaReconcileRoomPublishers(room.name,snapshot);
     }catch{failed=true;console.warn('[CW04-D4] LIVE room verification failed');}
   }
-  await presence.reconcile();
-  if(failed)throw Error('LIVE verification incomplete');
+  if(failed){
+    await presence.reconcile({invalid:true});
+    throw Error('LIVE verification incomplete');
+  }
+  await presence.reconcile(rooms.length===0 ? {empty:true,observedAt} : null);
   return {busy:active.length>0};
 };
 }

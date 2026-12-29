@@ -1,3 +1,4 @@
+export {LivexaGiftRealtime} from './cloud-gift-rt-do.mjs';
 import {httpServerHandler} from 'cloudflare:node';
 import presenceClient from './cloud-presence-client.cjs';
 export {LivexaPresence} from './cloud-presence-do.mjs';
@@ -12,6 +13,12 @@ export default {
     // Beta DB, runtime security tests and Firebase auth still pending.
     if(env.LIVEXA_CLOUD_READY!=='true'||env.LIVEXA_LIFECYCLE_READY!=='true')
       return Response.json({status:'not-ready',checkpoint:'CW04-D5'}, {status:503,headers:{'Cache-Control':'no-store'}});
+    if(new URL(request.url).pathname==='/api/gifts/socket'){
+      const room=new URL(request.url).searchParams.get('room')||'';
+      if(env.LIVEXA_GIFT_WS_READY!=='true'||!env.GIFT_REALTIME) return new Response('Not ready',{status:503});
+      if(!/^live-social-[a-zA-Z0-9-]{3,110}$/.test(room)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Denied',{status:400});
+      return env.GIFT_REALTIME.get(env.GIFT_REALTIME.idFromName(room)).fetch(request);
+    }
     return startHttp(request,env,ctx);
   },
   async scheduled(event,env,ctx){

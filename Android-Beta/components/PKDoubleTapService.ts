@@ -1,4 +1,4 @@
-﻿import { supabase } from '../supabaseClient';
+import { supabase } from '../supabaseClient';
 
 const TOKEN_API_URL = process.env.EXPO_PUBLIC_LIVEXA_TOKEN_API_URL?.replace(/\/+$/, '');
 

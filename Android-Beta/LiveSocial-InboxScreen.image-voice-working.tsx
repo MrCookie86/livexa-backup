@@ -143,12 +143,14 @@ function useMessageRealtime(
     let uid: string | null | undefined;
     let generation = 0;
     let busy = false;
+    let realtimeReady = false;
     let pending = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let connectTimer: ReturnType<typeof setTimeout> | null = null;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     const foreground = () => AppState.currentState !== "background" && AppState.currentState !== "inactive";
     const remove = () => {
+      realtimeReady = false;
       const old = channel;
       channel = null;
       if (old) void supabase.removeChannel(old).catch(e => console.warn("INBOX_MESSAGE_REALTIME_CLEANUP", e));
@@ -181,6 +183,7 @@ function useMessageRealtime(
       const nextUid = session?.user.id ?? null;
       if (uid === nextUid) return;
       uid = nextUid;
+      realtimeReady = false;
       generation++;
       pending = false;
       knownIds.current.clear();
@@ -213,15 +216,21 @@ function useMessageRealtime(
         next.subscribe(status => {
           if (!valid()) return;
           if (status === "SUBSCRIBED") {
+            realtimeReady = true;
             console.log("INBOX_MESSAGE_REALTIME_READY:", scope);
             schedule(); // Catch changes between initial fetch and subscription readiness.
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            realtimeReady = false;
+            schedule();
             console.warn("INBOX_MESSAGE_REALTIME_STATUS:", scope, status);
           }
         });
         schedule();
       }, 0);
     });
+    const fallback = setInterval(() => {
+      if (!realtimeReady && foreground()) schedule();
+    }, 45000);
     const appState = AppState.addEventListener("change", state => {
       if (state === "active") schedule();
     });
@@ -232,6 +241,7 @@ function useMessageRealtime(
       requestRef.current = () => {};
       if (timer !== null) clearTimeout(timer);
       if (connectTimer !== null) clearTimeout(connectTimer);
+      clearInterval(fallback);
       subscription.unsubscribe();
       appState.remove();
       remove();
@@ -275,6 +285,7 @@ export default function InboxScreen({
   const [followersLoading,setFollowersLoading]=useState(false);
   const [followersError,setFollowersError]=useState("");
   const notificationsAlive=useRef(false);
+  const notificationRealtimeHealthy=useRef(false);
   const notificationUser=useRef<string|null>(null);
   const activityRequest=useRef(0);
   const followersRequest=useRef(0);
@@ -357,7 +368,7 @@ export default function InboxScreen({
       }));
       setActivityCount(unread.count??0);
       setFollowersCount(followUnread.count??0);
-    }catch(e:any){if(current()){setActivityError(e?.message||"Unable to load activity");setActivityCount(null);setFollowersCount(null);}}finally{if(current())setActivityLoading(false);}
+    }catch(e:any){if(current()){setActivityError(e?.message||"Unable to load activity");}}finally{if(current())setActivityLoading(false);}
   },[]);
 
   // LIVEXA_ACTIVITY_POST_NAVIGATION_V1
@@ -441,7 +452,7 @@ export default function InboxScreen({
     if (!activityOpen) return;
 
     const timer = setInterval(() => {
-      if (AppState.currentState === "active") {
+      if (AppState.currentState === "active" && !notificationRealtimeHealthy.current) {
         void loadActivity(true);
       }
     }, 240000);
@@ -588,22 +599,29 @@ export default function InboxScreen({
     let timer:ReturnType<typeof setTimeout>|null=null;
     let connectTimer:ReturnType<typeof setTimeout>|null=null;
     let refreshFollowers=false;
+    let refreshing=false;
+    let pending=false;
     let observedUid:string|null|undefined;
     const cancelRefresh=()=>{if(timer!==null)clearTimeout(timer);timer=null;refreshFollowers=false;};
     const schedule=(includeFollowers=false)=>{
       if(disposed||!notificationUser.current)return;
       refreshFollowers=refreshFollowers||includeFollowers;
+      if(AppState.currentState!=="active")return;
+      if(refreshing){pending=true;return;}
       // Coalesce bursts without indefinitely postponing updates.
       if(timer!==null)return;
       timer=setTimeout(()=>{
         timer=null;
         const refresh=refreshFollowers;refreshFollowers=false;
-        if(disposed)return;
-        void loadActivity(true);
-        if(refresh&&followersVisible.current)void loadFollowers(true);
+        if(disposed||AppState.currentState!=="active")return;
+        refreshing=true;
+        void Promise.all([loadActivity(true), refresh&&followersVisible.current ? loadFollowers(true) : Promise.resolve()]).finally(()=>{
+          refreshing=false;
+          if(pending&&!disposed){pending=false;schedule();}
+        });
       },180);
     };
-    const removeCurrent=()=>{const old=channel;channel=null;if(old)void supabase.removeChannel(old).catch(e=>console.warn("INBOX_NOTIFICATION_CLEANUP",e));};
+    const removeCurrent=()=>{notificationRealtimeHealthy.current=false;const old=channel;channel=null;if(old)void supabase.removeChannel(old).catch(e=>console.warn("INBOX_NOTIFICATION_CLEANUP",e));};
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
       if(disposed)return;
       const uid=session?.user.id??null;
@@ -631,8 +649,9 @@ export default function InboxScreen({
           if(valid())schedule();
         }).subscribe(status=>{
           if(!valid())return;
+          notificationRealtimeHealthy.current=status==="SUBSCRIBED";
           if(status==="SUBSCRIBED")schedule(true);
-          else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("INBOX_NOTIFICATION_REALTIME",status);
+          else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){console.warn("INBOX_NOTIFICATION_REALTIME",status);schedule(true);}
         });
       },0);
     });
@@ -1639,18 +1658,6 @@ export function InboxChatScreen({
   }, [contact.conversationId]);
 
   const loadMessages = useMessageRealtime(fetchMessages, resetChat, chatMessageIds, contact.conversationId);
-
-  useEffect(()=>{
-    if(!contact.conversationId)return;
-
-    const timer=setInterval(()=>{
-      if(AppState.currentState==="active"){
-        loadMessages();
-      }
-    },45000);
-
-    return ()=>clearInterval(timer);
-  },[contact.conversationId,loadMessages]);
 
   const sendImageMessage = async () => {
     if (!contact.conversationId || sending) return;

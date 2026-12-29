@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Asset } from 'expo-asset';
 import {
@@ -122,4 +122,3 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
 });
-

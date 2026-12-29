@@ -1,16 +1,16 @@
+import { PK_CAMERA_TOP } from './LivexaPKLayout';
 import React from 'react';
-import { Dimensions, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Text, View } from 'react-native';
 import ViewerPKScoreboard from './ViewerPKScoreboard';
 import ViewerPKTop3 from './ViewerPKTop3';
 import type { ViewerPKState } from './LiveKitTokenClient';
 
-const { width } = Dimensions.get('window');
-const cameraBottom = 146 + (width - 18) * 0.94;
 
 type Props = {
   pk: ViewerPKState;
   primaryHostId: string;
+  ended?: boolean;
+  mistSeconds?: number;
 };
 
 // VIEWER_PK_PRESENTATION_V1
@@ -18,16 +18,10 @@ type Props = {
 export default function ViewerPKPresentation({
   pk,
   primaryHostId,
+  ended = false,
+  mistSeconds = 0,
 }: Props) {
   const primaryIsHost = pk.hostId === primaryHostId;
-
-  const leftScore = primaryIsHost
-    ? pk.hostScore
-    : pk.opponentScore;
-
-  const rightScore = primaryIsHost
-    ? pk.opponentScore
-    : pk.hostScore;
 
   const winBadge = (
     score: number,
@@ -37,10 +31,12 @@ export default function ViewerPKPresentation({
       pointerEvents="none"
       style={{
         position: 'absolute',
-        top: 156,
+        top: PK_CAMERA_TOP + 10,
         ...(side === 'left' ? { left: 10 } : { right: 10 }),
-        minWidth: 82,
-        height: 32,
+        minWidth: 64,
+        height: 24,
+        backgroundColor: 'rgba(5,18,24,0.76)',
+        flexDirection: 'row', gap: 5,
         paddingHorizontal: 11,
         borderRadius: 18,
         zIndex: 40,
@@ -68,61 +64,12 @@ export default function ViewerPKPresentation({
 
   return (
     <>
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          top: 76,
-          right: 14,
-          zIndex: 35,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: 8,
-          height: 22,
-          borderRadius: 11,
-          backgroundColor: 'rgba(15,18,25,0.72)',
-        }}
-      >
-        <Ionicons
-          name="planet-outline"
-          size={17}
-          color="#FFFFFF"
-        />
-        <Text style={{
-          color: '#FFFFFF',
-          fontSize: 12,
-          fontWeight: '700',
-          marginHorizontal: 6,
-        }}>
-          Explore
-        </Text>
-        <Ionicons
-          name="chevron-forward"
-          size={15}
-          color="#FFFFFF"
-        />
-      </View>
-
       <ViewerPKScoreboard
+        mistSeconds={mistSeconds}
         pk={pk}
         primaryHostId={primaryHostId}
+        ended={ended}
       />
-
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          top: 121,
-          alignSelf: 'center',
-          zIndex: 41,
-        }}
-      >
-        <Ionicons
-          name="happy-outline"
-          size={25}
-          color="#FFD700"
-        />
-      </View>
 
       {winBadge(
         primaryIsHost ? pk.hostWinStreak : pk.opponentWinStreak,
@@ -136,6 +83,7 @@ export default function ViewerPKPresentation({
       <ViewerPKTop3
         pk={pk}
         primaryHostId={primaryHostId}
+        ended={ended}
       />
     </>
   );

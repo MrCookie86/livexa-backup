@@ -15,7 +15,7 @@ export type DraftFileSystem = {
 export function getDraftFileSystem():DraftFileSystem {
   // Lazily load the already-installed SDK 57 module. Missing native support
   // must not prevent app startup or normal publication.
-  const api=require('expo-file-system/legacy') as DraftFileSystem;
+  const api=require('../node_modules/expo-file-system/legacy') as DraftFileSystem;
   if(!api.documentDirectory||typeof api.copyAsync!=='function')throw new Error('Draft storage is unavailable in this app build.');
   return api;
 }

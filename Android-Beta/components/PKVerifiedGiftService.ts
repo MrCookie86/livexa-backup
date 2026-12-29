@@ -5,6 +5,7 @@ export type PKGiftSupporter = { sender_id: string; points: number; gifts: number
 export type PKVerifiedBoost = { multiplier: 1 | 2 | 3; remaining_ms: number; charge_points: number };
 export type PKVerifiedState = {
   match_id: string;
+  time_maker_seconds?: number;
   status: 'pending' | 'active' | 'ended' | 'cancelled';
   host_id: string;
   opponent_id: string;

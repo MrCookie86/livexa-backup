@@ -16,21 +16,23 @@ const {
 
 function createPushEngine(
     supabaseAdmin,
-    livekitRoomService
+    livekitRoomService,
+    options = {}
 ) {
     if (!supabaseAdmin) {
         throw new Error("Supabase Admin client required");
     }
 
-    const appName = "livexa-push";
-
-    const app = getApps().find(a => a.name === appName)
-        || initializeApp({
-            credential: applicationDefault(),
-            projectId: "livexa"
-        }, appName);
-
-    const messaging = getMessaging(app);
+    // D4: Cloud caller supplies a verified messaging client. Node ADC remains unchanged.
+    const messaging = options.messaging || (() => {
+        const appName = "livexa-push";
+        const app = getApps().find(a => a.name === appName)
+            || initializeApp({
+                credential: applicationDefault(),
+                projectId: "livexa"
+            }, appName);
+        return getMessaging(app);
+    })();
 
     const { verifyLiveEvent } =
         createPushLiveVerification(
@@ -142,21 +144,35 @@ function createPushEngine(
             return;
         }
 
-        // LIVEXA_PERSONALIZED_LIVE_V1
+        // PUSHIMG01: optional image for the verified DM sender or existing LIVE host.
+        // Do not load private media, message attachments, or caller-provided URLs.
         let liveHostName = null;
+        let notificationAvatar = null;
+        const isLivePush = job.event_type === "following_live";
+        const isDMPush = job.event_type === "direct_message";
 
-        // LIVEXA_LIVE_AVATAR_V1
-        let liveHostAvatar = null;
+        if (isLivePush || isDMPush) {
+            let profile = null;
+            try {
+                let profileQuery = supabaseAdmin
+                    .from("profiles")
+                    .select(isDMPush ? "id,avatar_url" : "id,display_name,username,avatar_url")
+                    .eq("id", job.sender_id);
 
-        if (job.event_type === "following_live") {
-            const { data: profile, error } = await supabaseAdmin
-                .from("profiles")
-                .select("id,display_name,username,avatar_url")
-                .eq("id", job.sender_id)
-                .maybeSingle();
+                // Optional DM photo lookup must remain bounded on a weak link.
+                if (isDMPush) {
+                    profileQuery = profileQuery.abortSignal(AbortSignal.timeout(1500));
+                }
+                const result = await profileQuery.maybeSingle();
 
-            if (error) {
-                throw new Error("LIVE host profile lookup failed");
+                if (result.error) {
+                    throw new Error("Push profile lookup failed");
+                }
+                profile = result.data;
+            } catch (error) {
+                // Preserve LIVE job retry behavior; DM image is optional and
+                // must not block normal text delivery if lookup fails.
+                if (isLivePush) throw error;
             }
 
             if (profile?.id === job.sender_id) {
@@ -164,21 +180,24 @@ function createPushEngine(
                     const avatar = new URL(
                         String(profile.avatar_url || "").trim()
                     );
+                    const storage = new URL(supabaseAdmin.supabaseUrl);
+                    const publicPrefix = "/storage/v1/object/public/Live%20Social/";
+                    const trustedOrigin = avatar.origin === storage.origin;
 
-                    const storage = new URL(
-                        supabaseAdmin.supabaseUrl
-                    );
-
-                    const trustedOrigin =
-                        avatar.origin === storage.origin;
-
-                    const publicAvatar =
-                        avatar.pathname.startsWith(
-                            "/storage/v1/object/public/Live%20Social/"
-                        );
+                    // Current PROFILE_AVATAR_UPLOAD_V2 uses
+                    // <sender UUID>/avatars/<filename>.<image extension>.
+                    // Keep old LIVE avatar compatibility; DM only accepts the
+                    // sender's own public avatar directory, never another object.
+                    const dmPrefix = publicPrefix + job.sender_id + "/avatars/";
+                    const ownDMAvatar =
+                        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(job.sender_id) &&
+                        avatar.pathname.startsWith(dmPrefix) &&
+                        /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,120}\.(?:jpe?g|png|webp)$/i
+                            .test(avatar.pathname.slice(dmPrefix.length));
 
                     if (
-                        publicAvatar &&
+                        avatar.pathname.startsWith(publicPrefix) &&
+                        (!isDMPush || ownDMAvatar) &&
                         !avatar.username &&
                         !avatar.password &&
                         !avatar.search &&
@@ -187,18 +206,21 @@ function createPushEngine(
                         avatar.protocol === "https:" &&
                         trustedOrigin
                     ) {
-                        liveHostAvatar = avatar.href;
+                        notificationAvatar = avatar.href;
                     }
                 } catch {
-                    // Missing or unsupported avatar: text-only fallback.
+                    // Missing, unsupported or untrusted photo: text-only fallback.
                 }
-                const name =
-                    String(profile.display_name || "").trim() ||
-                    String(profile.username || "").trim();
 
-                liveHostName = Array.from(
-                    name.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, "")
-                ).slice(0, 60).join("").trim() || null;
+                if (isLivePush) {
+                    const name =
+                        String(profile.display_name || "").trim() ||
+                        String(profile.username || "").trim();
+
+                    liveHostName = Array.from(
+                        name.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, "")
+                    ).slice(0, 60).join("").trim() || null;
+                }
             }
         }
 
@@ -390,9 +412,8 @@ function createPushEngine(
                             sound: "default",
                             tag: "livexa-" + job.id,
                             visibility: "private",
-                            ...(job.event_type === "following_live" &&
-                                liveHostAvatar
-                                ? { imageUrl: liveHostAvatar }
+                            ...(notificationAvatar
+                                ? { imageUrl: notificationAvatar }
                                 : {})
                         }
                     }
@@ -468,7 +489,7 @@ function createPushEngine(
     }
 
     async function runOnce() {
-        if (running) return;
+        if (running) return {busy:false};
 
         running = true;
 
@@ -496,6 +517,7 @@ function createPushEngine(
                 }
             }
 
+            return {busy: Boolean(jobs?.length)};
         } finally {
             running = false;
         }

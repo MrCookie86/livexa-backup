@@ -1,5 +1,5 @@
 import { performFollowAction, getFollowStatus } from './LivexaFollowRequestEngine';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, FlatList, Image, Modal,
   Platform, Pressable, StatusBar, Text, View,
@@ -36,6 +36,7 @@ export default function ProfileFollowListScreen({
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const followLock = useRef(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -94,23 +95,16 @@ export default function ProfileFollowListScreen({
       let requestedIds = new Set<string>();
 
       if (currentUserId) {
-        const { data: following, error: followingError } =
-          await supabase
-            .from('profile_follows')
-            .select('following_id')
-            .eq('follower_id', currentUserId)
-            .in('following_id', ids);
-
-        if (followingError) throw followingError;
-
-        const { data: requests, error: requestError } =
-          await supabase
-            .from('livexa_follow_requests')
-            .select('target_id')
-            .eq('requester_id', currentUserId)
-            .in('target_id', ids);
-
-        if (requestError) throw requestError;
+        const [followingResult, requestResult] = await Promise.all([
+          supabase.from('profile_follows').select('following_id')
+            .eq('follower_id', currentUserId).in('following_id', ids),
+          supabase.from('livexa_follow_requests').select('target_id')
+            .eq('requester_id', currentUserId).in('target_id', ids),
+        ]);
+        if (followingResult.error) throw followingResult.error;
+        if (requestResult.error) throw requestResult.error;
+        const following = followingResult.data;
+        const requests = requestResult.data;
 
         requestedIds = new Set(
           (requests ?? []).map(row => row.target_id)
@@ -144,9 +138,10 @@ export default function ProfileFollowListScreen({
   }, [loadPeople]);
 
   const toggleFollow = async (person: Person) => {
-    if (!viewerId || busyId) return;
+    if (!viewerId || followLock.current) return;
     if (person.id === viewerId) return;
 
+    followLock.current = true;
     setBusyId(person.id);
 
     try {
@@ -182,6 +177,7 @@ export default function ProfileFollowListScreen({
         err?.message ?? 'Please try again.'
       );
     } finally {
+      followLock.current = false;
       setBusyId(null);
     }
   };

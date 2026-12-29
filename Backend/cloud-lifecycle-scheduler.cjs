@@ -3,7 +3,7 @@ const KINDS=Object.freeze(['live','reward','push']);
 const KEY='livexa-lifecycle-kind-v1';
 const enabled=(env,kind)=>KINDS.includes(kind)&&env.LIVEXA_CLOUD_READY==='true'&&env.LIVEXA_LIFECYCLE_READY==='true'&&
   (kind!=='push'||(env.LIVEXA_PUSH_WORKER_ENABLED==='true'&&env.LIVEXA_FIREBASE_READY==='true'));
-const delay=(kind,busy)=>busy?10000:kind==='live'?30000:20000;
+const delay=(kind,busy)=>busy?10000:kind==='live'?30000:kind==='reward'?60000:20000;
 function createScheduler({storage,env,run,clock=Date.now,log=console}){
   let tail=Promise.resolve();
   const serialize=fn=>{const p=tail.then(fn);tail=p.then(()=>{},()=>{});return p;};

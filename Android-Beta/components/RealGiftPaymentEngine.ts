@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient';
+import { giftRealtimeEnabled, payGiftRealtime } from './LivexaGiftRealtime';
 
 export type RealGiftPaymentRequest = {
   recipientId: string;
@@ -20,8 +21,18 @@ const UUID_PATTERN =
 
 export async function sendRealGift(
   request: RealGiftPaymentRequest,
-  beforeDebit?: (authenticatedUserId: string) => void
+  beforeDebit?: (authenticatedUserId: string) => void,
+  realtime?: { owner: string; mode: 'solo' | 'multiGuest' }
 ): Promise<RealGiftPaymentResult> {
+  if (giftRealtimeEnabled && realtime) {
+    if (!UUID_PATTERN.test(request.recipientId) || !UUID_PATTERN.test(request.idempotencyKey) ||
+        request.recipientId === realtime.owner || !request.giftId.trim() ||
+        !Number.isInteger(request.quantity) || request.quantity < 1 || request.quantity > 100)
+      throw new Error('Invalid gift request');
+    const result = await payGiftRealtime(request, realtime.owner, realtime.mode, beforeDebit);
+    return { transactionId: result.transaction_id, chargedTotalCoins: Number(result.charged_total_coins),
+      remainingCoinBalance: Number(result.remaining_coin_balance), lifetimeSpentGiftCoins: Number(result.lifetime_spent_gift_coins) };
+  }
   const authStartedAt = Date.now();
   const { data: authData, error: authError } =
     await supabase.auth.getUser();

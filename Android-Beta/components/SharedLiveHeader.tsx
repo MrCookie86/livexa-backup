@@ -105,7 +105,7 @@ export default function SharedLiveHeader({
         <View style={{
           position: 'absolute',
           top: 56,
-          left: 8,
+          left: 0,
           height: 28,
           paddingHorizontal: 9,
           borderRadius: 14,
@@ -115,7 +115,7 @@ export default function SharedLiveHeader({
           flexDirection: 'row',
           alignItems: 'center',
         }}>
-          <Ionicons name="heart" size={13} color="#FF4D78" />
+          <Ionicons name="heart" size={13} color="#FF3B62" />
           <Text style={{
             color: '#FFFFFF',
             fontSize: 10,

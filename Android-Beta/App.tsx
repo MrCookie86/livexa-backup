@@ -1,3 +1,5 @@
+import { pkCommentsTop } from './components/LivexaPKLayout';
+import { cinematicCameraEnd } from './components/UniversalGiftFrame';
 import { LivexaGiftBoundaryView } from './components/LivexaGiftBannerGeometry';
 import { createRTG01Refresh } from './components/RTG01Refresh';
 import {usePU06Glove, PU06GloveHeader, type GloveSelection, type GloveScope} from './components/LivexaPKGlove';
@@ -44,12 +46,13 @@ import RewardedAdButton from "./components/RewardedAdButton";
 import { WATCH_EARN_DIAGNOSTIC_ENABLED } from "./components/WatchEarnDiagnosticFlag";
 
 
-import { getViewerPKState, type ViewerPKResultState, type ViewerPKState } from './components/LiveKitTokenClient';
+import { postPKTime, getViewerPKState, type ViewerPKResultState, type ViewerPKState } from './components/LiveKitTokenClient';
 import LivexaPKMVPResult from './components/LivexaPKMVPResult';
 import LivexaPKPowerupCelebration from './components/LivexaPKPowerupCelebration';
 // HOST_CAMERA_SESSION_STORE_V1
 
 import { sendRealGift } from './components/RealGiftPaymentEngine';
+import { giftRealtimeEnabled, warmGiftRealtime, closeGiftRealtime } from './components/LivexaGiftRealtime';
 import { getGiftThumbnailSource } from './components/GiftThumbnailSource';
 import GifterLevelUpCelebration, {
   type GifterLevelUpEvent,
@@ -91,6 +94,7 @@ import CoHostIncomingInviteModal from './components/CoHostIncomingInviteModal';
 import PKLiveKitRoom from './components/PKLiveKitRoom';
 import CoHostVideoStage from './components/CoHostVideoStage';
 
+import {usePKMist} from './components/LivexaPKMist';
 import ViewerPKPresentation from './components/ViewerPKPresentation';
 import { useCoHostInvitations } from './components/useCoHostInvitations';
 import { useAcceptedCoHost } from './components/useAcceptedCoHost';
@@ -315,6 +319,8 @@ function PKBattleScreen({ pkGiftHostIds, pkLocalHostId, ...screenProps }: PKVeri
   );
 }
 import ForYouFeed from './ForYouFeed';
+import { feedStartupTrace } from './components/LivexaFeedStartupTrace';
+const MemoForYouFeed = React.memo(ForYouFeed);
 import LiveBottomControls from './components/LiveBottomControls';
 import CoHostInviteSheet from './components/CoHostInviteSheet';
 function SharedLiveGiftStudio(
@@ -940,14 +946,15 @@ function AppContent() {
     policyUserId,
     pushSessionId ?? null,
   ]);
+  const policyAccessToken: string | null = authSession?.access_token ?? null;
 
   const [policyGate, setPolicyGate] = useState<{
     userId: string | null;
-    sessionKey: string;
+    accessToken: string | null;
     status: 'checking' | 'allowed' | 'required' | 'error';
   }>({
     userId: null,
-    sessionKey: '',
+    accessToken: null,
     status: 'checking',
   });
 
@@ -957,6 +964,22 @@ function AppContent() {
     let cancelled = false;
     let busy = false;
     let timeout: ReturnType<typeof setTimeout> | null = null;
+    let policyAbort: AbortController | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let failures = 0;
+    const clearRetry = () => {
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      retryTimer = null;
+    };
+    const scheduleRetry = () => {
+      clearRetry();
+      if (cancelled || LivexaMediaAppState.currentState !== 'active') return;
+      const delay = Math.min(30000, 2000 * Math.pow(2, Math.min(failures++, 4)));
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void checkPolicyAccess();
+      }, delay);
+    };
 
     const updateStatus = (
       status: 'checking' | 'allowed' | 'required' | 'error'
@@ -965,7 +988,8 @@ function AppContent() {
 
       setPolicyGate(previous => {
         if (
-          previous.sessionKey === policySessionKey &&
+          previous.userId === policyUserId &&
+          previous.accessToken === policyAccessToken &&
           previous.status === status
         ) {
           return previous;
@@ -973,7 +997,7 @@ function AppContent() {
 
         return {
           userId: policyUserId,
-          sessionKey: policySessionKey,
+          accessToken: policyAccessToken,
           status,
         };
       });
@@ -981,7 +1005,7 @@ function AppContent() {
 
     updateStatus('checking');
 
-    if (!policyUserId) {
+    if (!policyUserId || !policyAccessToken) {
       return () => {
         cancelled = true;
       };
@@ -990,21 +1014,48 @@ function AppContent() {
     const checkPolicyAccess = async () => {
       if (cancelled || busy) return;
 
+      clearRetry();
       busy = true;
       let expired = false;
+      const controller = new AbortController();
+      policyAbort = controller;
 
       timeout = setTimeout(() => {
         expired = true;
+        controller.abort();
         updateStatus('error');
       }, 12000);
 
       try {
-        const { data, error } = await supabase.rpc(
+        const policyStarted = Date.now();
+        // Bind the request/result to the actual authenticated token, not the
+        // asynchronously obtained push session ID. Never reuse another grant.
+        const before = await supabase.auth.getSession();
+        if (cancelled || expired) return;
+        if (before.error || !before.data.session || before.data.session.user.id !== policyUserId ||
+            before.data.session.access_token !== policyAccessToken) {
+          updateStatus('error');
+          return;
+        }
+        const { data, error, status } = await supabase.rpc(
           'livexa_get_policy_access_state'
-        );
+        ).abortSignal(controller.signal);
 
         if (cancelled || expired) return;
-        if (error) throw error;
+        const after = await supabase.auth.getSession();
+        if (cancelled || expired) return;
+        if (after.error || !after.data.session || after.data.session.user.id !== policyUserId ||
+            after.data.session.access_token !== policyAccessToken) {
+          updateStatus('error');
+          return;
+        }
+        feedStartupTrace('policy_response', policyStarted);
+        if (error) {
+          updateStatus('error');
+          if (status === 0 || status === 408 || status === 429 || status >= 500) scheduleRetry();
+          return;
+        }
+        failures = 0;
 
         updateStatus(
           data?.access_allowed === true
@@ -1016,6 +1067,7 @@ function AppContent() {
       } catch {
         if (!cancelled && !expired) {
           updateStatus('error');
+          scheduleRetry();
         }
       } finally {
         if (timeout !== null) {
@@ -1024,6 +1076,7 @@ function AppContent() {
         }
 
         busy = false;
+        if (expired && !cancelled) scheduleRetry();
       }
     };
 
@@ -1041,12 +1094,16 @@ function AppContent() {
         state => {
           if (state === 'active') {
             void checkPolicyAccess();
+          } else {
+            clearRetry();
           }
         }
       );
 
     return () => {
       cancelled = true;
+      policyAbort?.abort();
+      clearRetry();
 
       clearInterval(timer);
 
@@ -1056,13 +1113,14 @@ function AppContent() {
 
       subscription.remove();
     };
-  }, [policyUserId, policySessionKey, policyGateReload]);
+  }, [policyUserId, policyAccessToken, policyGateReload]);
 
   // LIVEXA_POLICY_BACKGROUND_LIFECYCLE_V1
   const policyBackgroundAllowed =
     policyUserId !== null &&
     policyGate.userId === policyUserId &&
-    policyGate.sessionKey === policySessionKey &&
+    policyGate.accessToken === policyAccessToken &&
+    policyAccessToken !== null &&
     policyGate.status === 'allowed';
 
   // LIVEXA_PUSH_AUTH_V1
@@ -1131,26 +1189,48 @@ function AppContent() {
     if (!presenceUserId || !policyBackgroundAllowed) { setInboxUnread(null); return; }
     const uid = presenceUserId;
     let disposed = false, busy = false, pending = false;
+    const lifecycle = require('react-native').AppState;
+    let active = lifecycle.currentState === 'active';
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
+    let failures = 0;
     const refresh = async () => {
-      if (disposed) return;
+      if (disposed || !active) return;
       if (busy) { pending = true; return; }
       busy = true;
+      pending = false;
+      const request = new AbortController();
+      controller = request;
+      const deadline = setTimeout(() => request.abort(), 12000);
       try {
         const { count, error } = await supabase.from('messages')
           .select('id', { count: 'exact', head: true })
-          .neq('sender_id', uid).is('read_at', null);
+          .neq('sender_id', uid).is('read_at', null).abortSignal(request.signal);
         if (error) throw error;
-        if (!disposed && count !== null) setInboxUnread({uid, count});
-      } catch (error) { if (!disposed) console.warn('[InboxUnread]', error); }
-      finally {
+        if (!disposed && active && !request.signal.aborted && count !== null) {
+          failures = 0;
+          setInboxUnread(previous =>
+            previous !== null && previous.uid === uid && previous.count === count ? previous : {uid, count});
+        }
+      } catch (error) {
+        if (!disposed && active) {
+          failures = Math.min(failures + 1, 5);
+          pending = true;
+          console.warn('[InboxUnread]', error);
+        }
+      } finally {
+        clearTimeout(deadline);
+        controller = null;
         busy = false;
-        if (pending && !disposed) { pending = false; schedule(); }
+        if (pending && !disposed && active) schedule();
       }
     };
     const schedule = () => {
-      if (disposed || timer !== null) return;
-      timer = setTimeout(() => { timer = null; void refresh(); }, 180);
+      if (disposed) return;
+      pending = true;
+      if (!active || busy || timer !== null) return;
+      const delay = failures ? Math.min(30000, 1000 * 2 ** failures) : 750;
+      timer = setTimeout(() => { timer = null; void refresh(); }, delay);
     };
     const channel = supabase.channel(`livexa-global-unread:${uid}:${Date.now()}`)
       .on('postgres_changes', {event:'INSERT',schema:'public',table:'messages'}, schedule)
@@ -1158,13 +1238,19 @@ function AppContent() {
       .on('postgres_changes', {event:'DELETE',schema:'public',table:'messages'}, schedule)
       .on('postgres_changes', {event:'INSERT',schema:'public',table:'conversation_members',filter:`user_id=eq.${uid}`}, schedule)
       .subscribe(status => { if (status === 'SUBSCRIBED') schedule(); });
-    const appState = require('react-native').AppState.addEventListener('change', (state:string) => {
-      if (state === 'active') schedule();
+    const appState = lifecycle.addEventListener('change', (state:string) => {
+      active = state === 'active';
+      if (active) { failures = 0; schedule(); }
+      else {
+        if (timer !== null) { clearTimeout(timer); timer = null; }
+        controller?.abort();
+      }
     });
-    void refresh();
+    schedule();
     return () => {
       disposed = true;
       if (timer !== null) clearTimeout(timer);
+      controller?.abort();
       appState.remove();
       void supabase.removeChannel(channel);
     };
@@ -1237,11 +1323,11 @@ function AppContent() {
     selectedProfileRoute && selectedProfileRoute.viewerId === profileViewerId
       ? selectedProfileRoute.targetId
       : null;
-  const setSelectedProfileUserId = (targetId: string | null) => {
+  const setSelectedProfileUserId = React.useCallback((targetId: string | null) => {
     setSelectedProfileRoute(targetId && profileViewerId
       ? { viewerId: profileViewerId, targetId }
       : null);
-  };
+  }, [profileViewerId]);
   useEffect(() => {
     setSelectedProfileRoute(null);
   }, [profileViewerId]);
@@ -1283,6 +1369,7 @@ function AppContent() {
         clearTimeout(authTimeout);
         setAuthSession(data.session?.user?.is_anonymous ? null : (data.session ?? null));
         setAuthChecked(true);
+        feedStartupTrace('auth_session_ready');
       }
     }).catch((error) => {
       console.error('SUPABASE_AUTH_STARTUP_ERROR:', error);
@@ -1769,7 +1856,7 @@ function AppContent() {
   };
 
   React.useEffect(() => {
-    if (!registeredLiveRoomId || activeTab !== 'SoloLive') return;
+    if (!registeredLiveRoomId || !['SoloLive', 'BottomLive', 'PKBattle'].includes(activeTab)) return;
 
     let cancelled = false;
     let busy = false;
@@ -1918,17 +2005,17 @@ function AppContent() {
   const [integratedLiveOrigin, setIntegratedLiveOrigin] =
     useState<'Inbox' | 'For You' | 'Following' | null>(null);
 
-  const openIntegratedLive = (
+  const openIntegratedLive = React.useCallback((
     target: LivexaSearchLiveTarget,
     origin: 'Inbox' | 'For You' | 'Following'
   ) => {
-    if (authSession?.user?.id !== target.userId || target.hostId === target.userId) return;
+    if (presenceUserId !== target.userId || target.hostId === target.userId) return;
 
     setSharedLiveRoomName(null);
     setIntegratedLiveOrigin(origin);
     setSearchLiveTarget(target);
     setActiveTab('Live');
-  };
+  }, [presenceUserId]);
   const [pkInvitationsVisible, setPkInvitationsVisible] = useState(false);
   // COHOST PK BRIDGE: invitation is distinct from co-host connection.
   // Reuse PKBattleScreen only once a PK invitation has been accepted.
@@ -2390,6 +2477,24 @@ function AppContent() {
     }
   };
 
+  // PERF01E: stable feed and navigation props across unrelated root updates.
+  const feedIsFollowing = activeTab === 'Following' || (activeTab === 'Live' && integratedLiveOrigin === 'Following');
+  const navHome = React.useCallback(() => setActiveTab('For You'), []);
+  const navFollowing = React.useCallback(() => setActiveTab('Following'), []);
+  const navInbox = React.useCallback(() => setActiveTab('Inbox'), []);
+  const navProfile = React.useCallback(() => { setSelectedProfileUserId(null); setActiveTab('Profile'); }, [setSelectedProfileUserId]);
+  const feedSearch = React.useCallback(() => setShowSearch(true), []);
+  const feedPremium = React.useCallback(() => setActiveTab('Premium'), []);
+  const feedLive = React.useCallback(() => setActiveTab('Live'), []);
+  const feedPeople = React.useCallback(() => setActiveTab('FollowingPeople'), []);
+  const feedDiscover = React.useCallback(() => { setDiscoverCreatorsReturnTab('Following'); setActiveTab('DiscoverCreators'); }, []);
+  const feedOpenLive = React.useCallback((target: LivexaSearchLiveTarget) => openIntegratedLive(target, feedIsFollowing ? 'Following' : 'For You'), [openIntegratedLive, feedIsFollowing]);
+  const feedOpenProfile = React.useCallback((userId: string) => {
+    setSelectedProfileUserId(userId);
+    if (feedIsFollowing) setProfileReturnTab('Following');
+    setActiveTab('Profile');
+  }, [setSelectedProfileUserId, feedIsFollowing]);
+
   // LIVEXA_POLICY_SECURE_LOGOUT_V1
   const policyLogoutBusyRef = useRef(false);
 
@@ -2441,7 +2546,8 @@ function AppContent() {
   }
   if (
     policyGate.userId !== policyUserId ||
-    policyGate.sessionKey !== policySessionKey ||
+    policyGate.accessToken !== policyAccessToken ||
+    !policyAccessToken ||
     policyGate.status === 'checking'
   ) {
     return (
@@ -2697,7 +2803,7 @@ function AppContent() {
         connectedCoHost={connectedCoHost}
         rankingHostUserId={authSession?.user?.id ?? null}
         profileUserId={authSession?.user?.id ?? null}
-        
+
         onGuests={async () => {
   const roomName = registeredLiveRoomRef.current;
   if (!roomName) return;
@@ -3403,6 +3509,7 @@ contentContainerStyle={styles.tabs}
           />
         ) : activeTab === 'BottomLive' ? (
           <BottomLiveScreen
+            liveLikes={liveLikes}
             hostProfileUserId={authSession?.user?.id ?? null}
             onEndLive={() => { void handleEndRegisteredLive(); }}
         sharedLiveRoomName={registeredLiveRoomRef.current}
@@ -3435,6 +3542,7 @@ contentContainerStyle={styles.tabs}
           />
         ) : activeTab === 'PKBattle' ? (
           <PKBattleScreen
+        liveLikes={liveLikes}
         liveGoalRoomId={registeredLiveRoomId}
         pkGiftHostIds={[
           connectedCoHost?.hostId,
@@ -3561,35 +3669,24 @@ contentContainerStyle={styles.tabs}
           <View style={activeTab === 'Live' ? { display: 'none' } : { flex: 1 }}
             pointerEvents={activeTab === 'Live' ? 'none' : 'auto'}
             importantForAccessibility={activeTab === 'Live' ? 'no-hide-descendants' : 'auto'}>
-          <ForYouFeed
+          <MemoForYouFeed
             key={(authSession?.user?.id ?? '') + ':' + ((activeTab === 'Following' || (activeTab === 'Live' && integratedLiveOrigin === 'Following')) ? 'following-feed' : pushFeedKey)}
             feedMode={(activeTab === 'Following' || (activeTab === 'Live' && integratedLiveOrigin === 'Following')) ? 'following' : 'forYou'}
             suspended={activeTab === 'Live'}
             liveFeedOwnerId={authSession?.user?.id}
-            onOpenIntegratedLive={target => openIntegratedLive(
-              target, (activeTab === 'Following' || (activeTab === 'Live' && integratedLiveOrigin === 'Following')) ? 'Following' : 'For You'
-            )}
+            onOpenIntegratedLive={feedOpenLive}
             pushPostTarget={(activeTab === 'Following' || (activeTab === 'Live' && integratedLiveOrigin === 'Following')) ? null : pushPostTarget}
-            onOpenForYou={() => setActiveTab('For You')}
-            onDiscoverCreators={() => {
-              setDiscoverCreatorsReturnTab('Following');
-              setActiveTab('DiscoverCreators');
-            }}
-            onOpenFollowingPeople={() => setActiveTab('FollowingPeople')}
+            onOpenForYou={navHome}
+            onDiscoverCreators={feedDiscover}
+            onOpenFollowingPeople={feedPeople}
             onPushPostConsumed={consumePushPost}
             topInset={topInset}
-            onSearch={() => setShowSearch(true)}
-            onNotifications={() => setActiveTab('Inbox')}
-            onPremium={() => setActiveTab('Premium')}
-            onOpenLive={() => setActiveTab('Live')}
-          onOpenFollowing={() => setActiveTab('Following')}
-            onOpenProfile={(userId) => {
-              setSelectedProfileUserId(userId);
-              if ((activeTab === 'Following' || (activeTab === 'Live' && integratedLiveOrigin === 'Following'))) {
-                setProfileReturnTab('Following');
-              }
-              setActiveTab('Profile');
-            }}
+            onSearch={feedSearch}
+            onNotifications={navInbox}
+            onPremium={feedPremium}
+            onOpenLive={feedLive}
+            onOpenFollowing={navFollowing}
+            onOpenProfile={feedOpenProfile}
           />
           </View>
         )}
@@ -3777,17 +3874,17 @@ contentContainerStyle={styles.tabs}
           ]}
         >
 
-          <NavItem icon="home" label="Home" active={activeTab === 'For You'} onPress={() => setActiveTab('For You')} />
+          <NavItem icon="home" label="Home" active={activeTab === 'For You'} onPress={navHome} />
 
-          <NavItem icon="people-outline" label="Following" active={activeTab === 'Following'} onPress={() => setActiveTab('Following')} />
+          <NavItem icon="people-outline" label="Following" active={activeTab === 'Following'} onPress={navFollowing} />
 
           <Pressable style={styles.createButton} onPress={() => setActiveTab('Create')}>
             <Text style={styles.createPlus}>+</Text>
           </Pressable>
 
-          <NavItem icon="mail-outline" label="Inbox" unread={inboxUnread?.uid === presenceUserId ? inboxUnread?.count : undefined} active={activeTab === 'Inbox'} onPress={() => setActiveTab('Inbox')} />
+          <NavItem icon="mail-outline" label="Inbox" unread={inboxUnread?.uid === presenceUserId ? inboxUnread?.count : undefined} active={activeTab === 'Inbox'} onPress={navInbox} />
 
-          <NavItem icon="person-outline" label="Profile" active={activeTab === 'Profile'} onPress={() => { setSelectedProfileUserId(null); setActiveTab('Profile'); }} />
+          <NavItem icon="person-outline" label="Profile" active={activeTab === 'Profile'} onPress={navProfile} />
 
         </View>
         )}
@@ -4121,7 +4218,7 @@ function SoloLiveScreen({
 
             <SoloHostCameraBridge onController={registerSoloFlip} onModeController={registerSoloCameraMode} />
             <SoloHostMicBridge onController={registerSoloMic} onStatus={updateSoloMic} />
-            
+
           </PKLiveKitRoom>
         </View>
       ) : (
@@ -4157,7 +4254,7 @@ function SoloLiveScreen({
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          zIndex: 20,
+          zIndex: 60,
         }}
       >
         <View
@@ -4206,7 +4303,7 @@ function SoloLiveScreen({
               </Text>
               {/* SOLO_HOST_HEADER_CLEANUP_V1: no unverified badge */}
             </View>
-            
+
           </View>
         </View>
 
@@ -4272,10 +4369,12 @@ function SoloLiveScreen({
         </View>
       </View>
 
-      <LivexaLiveGoalHeader
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
+<LivexaLiveGoalHeader
         roomName={liveKitRoomName}
         isHost={true}
       />
+</View>
 
       {/* SMALL VIEWER AVATAR STRIP / LIVE CONTEXT */}
       <View
@@ -4286,47 +4385,11 @@ function SoloLiveScreen({
           right: 14,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          zIndex: 20,
+          justifyContent: 'flex-start',
+          gap: 8,
+          zIndex: 60,
         }}
       >
-        <View
-          style={{
-            height: 28, paddingLeft: 5,
-            paddingRight: 10,
-            borderRadius: 17,
-            backgroundColor: 'transparent',
-            borderWidth: 0,
-            borderColor: 'rgba(255,255,255,0.15)',
-            shadowColor: 'transparent',
-            shadowOpacity: 0,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 0,
-            flexDirection: 'row',
-            alignItems: 'center',
-          }}
-        >
-          
-          <View
-            style={{
-              marginLeft: 8,
-              height: 28,
-              paddingHorizontal: 9,
-              borderRadius: 14,
-              backgroundColor: 'rgba(5,10,13,0.72)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.14)',
-              flexDirection: 'row',
-              alignItems: 'center',
-            }}
-          >
-            <Ionicons name="heart" size={13} color="#FF4D78" />
-            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900', marginLeft: 5 }}>
-              {liveLikes.toLocaleString()}
-            </Text>
-          </View>
-        </View>
         {connectedCoHost && cohostRank && (
           <Pressable
             onPress={() => setCohostRankVisible(true)}
@@ -4352,9 +4415,47 @@ function SoloLiveScreen({
             </Text>
           </Pressable>
         )}
+        <View
+          style={{
+            height: 28, paddingLeft: 0,
+            paddingRight: 0,
+            borderRadius: 17,
+            backgroundColor: 'transparent',
+            borderWidth: 0,
+            borderColor: 'rgba(255,255,255,0.15)',
+            shadowColor: 'transparent',
+            shadowOpacity: 0,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 2 },
+            elevation: 0,
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}
+        >
+
+          <View
+            style={{
+              marginLeft: 0,
+              height: 28,
+              paddingHorizontal: 9,
+              borderRadius: 14,
+              backgroundColor: 'rgba(5,10,13,0.72)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.14)',
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <Ionicons name="heart" size={13} color="#FF3B62" />
+            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900', marginLeft: 5 }}>
+              {liveLikes.toLocaleString()}
+            </Text>
+          </View>
+        </View>
 
 
-        
+
+
       </View>
 
       {/* TAP-TRIGGERED FLOATING REACTIONS */}
@@ -4458,6 +4559,7 @@ function SoloLiveScreen({
   left: 8,
   right: 8,
   bottom: 62,
+  padding: 5, gap: 4, borderRadius: 20, backgroundColor: 'rgba(8,26,34,0.94)', borderWidth: 1, borderColor: 'rgba(111,220,201,0.30)',
   flexDirection: 'row',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -4465,7 +4567,7 @@ function SoloLiveScreen({
 }}>
   {([
     ['people-outline', '+Hosts', () => setCoHostInviteVisible(true)],
-    ['people-circle-outline', '+Guests', () => onGuests?.()],
+    ...(onGuests ? ([['people-circle-outline', '+Guests', () => onGuests()]] as const) : []),
     ...(connectedCoHost && onStartPK
       ? ([['flash-outline', 'Match', () => onStartPK()]] as const)
       : []),
@@ -4494,11 +4596,11 @@ function SoloLiveScreen({
       style={{
         flex: 1,
         minWidth: 0,
-        minHeight: 52,
+        minHeight: 46, borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 0,
-        backgroundColor: 'transparent',
+        backgroundColor: 'rgba(153,225,199,0.08)',
       }}
     >
       <Ionicons name={icon} size={23} color="#FFFFFF" />
@@ -5295,7 +5397,7 @@ function LiveSetupScreen({
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 20 }}>
-            
+
 
             <Pressable onPress={() => setMicEnabled(v => !v)} style={{ alignItems: 'center' }}>
               <Ionicons name={micEnabled ? 'mic-outline' : 'mic-off-outline'} size={27} color="#FFFFFF" />
@@ -5738,7 +5840,7 @@ function EditVideoScreen({ uri, initialColor, initialLayers, onSaveDraft, onBack
       editorAlive.current=false;
       exportCancelled.current=true;
       if(exportLock.current&&colorPlayer.cancelLivexaColorExport){
-        try { void colorPlayer.cancelLivexaColorExport().catch(()=>{}); } catch {} 
+        try { void colorPlayer.cancelLivexaColorExport().catch(()=>{}); } catch {}
       }
     };
   },[player]);
@@ -6918,12 +7020,15 @@ function BottomLiveScreen({
     <LivexaGiftBannerProvider scope={'multi:' + (sharedLiveRoomName ?? '')}>
       <View style={styles.multiGuestScreen}>
 
-      <LivexaLiveGoalHeader
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
+<LivexaLiveGoalHeader
         roomName={sharedLiveRoomName}
         isHost={true}
       />
+</View>
 
       {/* MULTIGUEST_HOST_SHARED_SOLO_HEADER_V1 */}
+<View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
 <SharedLiveHeader
   displayName={displayName?.trim() || username || 'Live Creator'}
   avatarUrl={avatarUrl ?? null}
@@ -6935,6 +7040,7 @@ function BottomLiveScreen({
   isHost={true}
   onClose={onEndLive}
 />
+</View>
 <View style={styles.multiGuestStage}>
 
         <LivexaGiftBoundaryView boundary="camera" style={styles.multiGuestHost}>
@@ -7026,7 +7132,7 @@ function BottomLiveScreen({
                         <Ionicons name="person" size={27} color="#FFFFFF" />
                       </View>
                     )}
-                    
+
                     {recipientGiftIcon?.recipientType === 'guest' &&
                      recipientGiftIcon.recipientId === guest.userId ? (
                       <MultiGuestRecipientGiftIcon giftId={recipientGiftIcon.giftId} />
@@ -8567,20 +8673,33 @@ function LiveScreen({
     }
   }, [activePremiumEntrance, premiumEntranceQueue]);
 
-  const [viewerLiveLikes, setViewerLiveLikes] = useState<number | null>(null);
+  const viewerLikeScope = JSON.stringify([viewerAccountId ?? null, selectedLiveHost?.roomId ?? null, selectedLiveHost?.hostId ?? null, viewerEntryGeneration]);
+  const [viewerLikeReading, setViewerLikeReading] = useState<{ scope: string; count: number } | null>(null);
+  const viewerLiveLikes = viewerLikeReading?.scope === viewerLikeScope ? viewerLikeReading.count : null;
+  const viewerLikeScopeRef = useRef<string | null>(viewerLikeScope);
+  viewerLikeScopeRef.current = viewerLikeScope;
+  React.useEffect(() => {
+    viewerLikeScopeRef.current = viewerLikeScope;
+    return () => { if (viewerLikeScopeRef.current === viewerLikeScope) viewerLikeScopeRef.current = null; };
+  }, [viewerLikeScope]);
+  const viewerLikePending = useRef<string | null>(null);
+  const [viewerHeart, setViewerHeart] = useState<{ scope: string; id: number } | null>(null);
+  const clearViewerHeart = React.useCallback(() => setViewerHeart(null), []);
+
   // SOLO_VIEWER_REAL_LIKES_V1
   React.useEffect(() => {
     const roomId = selectedLiveHost?.roomId;
+    const scope = viewerLikeScope;
 
-    if (!roomId) {
-      setViewerLiveLikes(null);
+    if (!roomId || !viewerAccountId) {
+      setViewerLikeReading(null);
       return;
     }
 
     let cancelled = false;
     let busy = false;
 
-    setViewerLiveLikes(null);
+    setViewerLikeReading(null);
 
     const refreshViewerLikes = async () => {
       if (busy) return;
@@ -8594,15 +8713,13 @@ function LiveScreen({
 
         if (error) throw error;
 
-        if (!cancelled) {
+        if (!cancelled && viewerLikeScopeRef.current === scope && data != null) {
           const count = Number(data);
-          setViewerLiveLikes(
-            Number.isFinite(count) ? Math.max(0, count) : null
-          );
+          if (Number.isSafeInteger(count) && count >= 0) setViewerLikeReading(previous => ({ scope, count: Math.max(previous?.scope === scope ? previous.count : 0, count) }));
         }
       } catch (error) {
         console.warn('[SoloViewer] Likes refresh failed:', error);
-        if (!cancelled) setViewerLiveLikes(null);
+        // Keep the last verified count during transient network errors.
       } finally {
         busy = false;
       }
@@ -8618,7 +8735,7 @@ function LiveScreen({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [selectedLiveHost?.roomId]);
+  }, [viewerLikeScope, selectedLiveHost?.roomId, viewerAccountId]);
   // One viewer-join announcement per LIVE room session.
   React.useEffect(() => {
     setPremiumEntranceQueue([]);
@@ -8960,6 +9077,19 @@ function LiveScreen({
   const [viewerCoHostSession, setViewerCoHostSession] =
     useState<Awaited<ReturnType<typeof getViewerCoHostSession>>>(null);
   const [viewerPKState, setViewerPKState] = useState<ViewerPKResultState | null>(null);
+  const [viewerResultMatch, setViewerResultMatch] = useState<string | null>(null);
+  useEffect(() => {
+    if (viewerPKState?.status !== 'ended') {
+      setViewerResultMatch(null);
+      return;
+    }
+    setViewerResultMatch(viewerPKState.matchId);
+    const timer = setTimeout(() => setViewerResultMatch(null), 3000);
+    return () => clearTimeout(timer);
+  }, [viewerPKState?.matchId, viewerPKState?.status]);
+  const viewerResultVisible = viewerPKState?.status === 'ended' &&
+    viewerResultMatch === viewerPKState.matchId;
+
   const viewerPKRefreshRef = useRef<(() => void) | null>(null);
   const viewerOriginKey = JSON.stringify([viewerAccountId, viewerEntryGeneration,
     selectedLiveHost?.roomId, selectedLiveHost?.roomName, selectedLiveHost?.hostId,
@@ -9083,6 +9213,14 @@ function LiveScreen({
   } : null;
   const viewerGiftScopeRef = useRef<ViewerGiftScope | null>(viewerGiftScope);
   viewerGiftScopeRef.current = viewerGiftScope;
+  React.useEffect(() => {
+    if (!giftRealtimeEnabled || !viewerGiftScope) return;
+    const {roomName,accountId}=viewerGiftScope;
+    const warm=()=>{void warmGiftRealtime(roomName,accountId).catch(()=>{});};
+    warm();
+    const timer=setInterval(warm,20000);
+    return ()=>{clearInterval(timer);closeGiftRealtime();};
+  }, [viewerGiftScope?.roomName,viewerGiftScope?.accountId]);
   const viewerGiftConnectedRouteRef = useRef<string | null>(null);
   const viewerGiftPendingNoticeRef = useRef(0);
   const rtgPendingPKDeliveryRef = useRef(0);
@@ -9104,6 +9242,9 @@ function LiveScreen({
       ? { matchId:viewerPKState.matchId, originRoomName:viewerPKRoute.originRoomName,
           streamRoomName:viewerPKRoute.streamRoomName, creatorId:selectedLiveHost.hostId } : null;
   const glove = usePU06Glove(gloveScope);
+  const mist = usePKMist(gloveScope);
+  const timeLock = useRef(false);
+  const [timeBusy,setTimeBusy] = useState(false);
   const [boostSelection,setBoostSelection]=useState<GloveSelection|null>(null);
   React.useEffect(()=>{if(!viewerGiftStudioVisible)setBoostSelection(null);},[viewerGiftStudioVisible]);
   const openBoostStudio=(selection:GloveSelection)=>{
@@ -9118,7 +9259,7 @@ function LiveScreen({
   React.useEffect(() => {
     viewerLastTapRef.current = 0;
     viewerLastAwardRef.current = 0;
-  }, [selectedLiveHost?.roomName, selectedLiveHost?.hostId, viewerPKRoute?.streamRoomName]);
+  }, [viewerLikeScope, selectedLiveHost?.roomName, viewerPKRoute?.streamRoomName]);
 
   const handleViewerVideoTap = () => {
     const now = Date.now();
@@ -9133,21 +9274,42 @@ function LiveScreen({
     // Avoid repeated scoring requests from accidental rapid taps.
     if (now - viewerLastAwardRef.current < 600) return;
 
+    const account = viewerAccountRef.current;
+    const roomId = selectedLiveHost?.roomId;
+    const hostId = selectedLiveHost?.hostId;
+    if (!account || !roomId || !hostId || account === hostId ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId)) return;
+    viewerLastAwardRef.current = now;
+    const scope = viewerLikeScope;
+    // One in-flight ordinary like per viewer room; no optimistic counter or self-like.
+    if (viewerLikePending.current !== scope) {
+      viewerLikePending.current = scope;
+      void (async () => {
+        try {
+          const { data, error } = await supabase.rpc('send_live_like', { p_room_id: roomId });
+          if (error || data == null || viewerLikeScopeRef.current !== scope || viewerAccountRef.current !== account) return;
+          const count = Number(data);
+          if (Number.isSafeInteger(count) && count >= 0) {
+            setViewerLikeReading(previous => ({ scope, count: Math.max(previous?.scope === scope ? previous.count : 0, count) }));
+            if (!viewerCoHostSession || selectedLiveHost?.mode === 'multiGuest') setViewerHeart({ scope, id: now });
+          }
+        } catch { /* No fake likes when offline or denied. */ }
+        finally { if (viewerLikePending.current === scope) viewerLikePending.current = null; }
+      })();
+    }
+
+    // Preserve the existing PK award service and its verified origin/match scope.
     const originalRoomName = selectedLiveHost?.roomName;
     if (!originalRoomName ||
         viewerPKRoute?.originRoomName !== originalRoomName ||
         viewerPKRoute.routeKey !== viewerRouteKey ||
-        viewerPKRoute.originHostId !== selectedLiveHost?.hostId ||
+        viewerPKRoute.originHostId !== hostId ||
         !viewerRouteMatchId || viewerPKRoute.matchId !== viewerRouteMatchId ||
         !viewerPKRoute.streamRoomName) return;
-
-    viewerLastAwardRef.current = now;
-
     void sendVerifiedPKDoubleTap(
       viewerPKRoute.streamRoomName,
       require('expo-crypto').randomUUID()
     ).catch(error => {
-      // A normal LIVE without active PK does not award PK points.
       console.log('[ViewerPKTap] No verified PK award:', String(error));
     });
   };
@@ -9463,7 +9625,7 @@ function LiveScreen({
 ))
         )}
       </ScrollView>
-    
+
       </>)}
       {/* LIVE_SOCIAL_PREMIUM_VIEWER_V1 */}
       <Modal
@@ -9630,6 +9792,7 @@ function LiveScreen({
                 >
                   {selectedLiveHost.mode === 'multiGuest' ? (
   <MultiGuestViewerStage
+    onPrimaryVideoTap={handleViewerVideoTap}
     hostId={selectedLiveHost.hostId}
     avatarUrl={selectedLiveHost.avatarUrl}
     guests={viewerAudioGuestSeats}
@@ -9671,10 +9834,11 @@ function LiveScreen({
 ) : (
   viewerCoHostSession &&
   acceptedAudioGuestRoom !== selectedLiveHost.roomName ? (
-    
+
     <View style={{ flex: 1 }}>
     <CoHostVideoStage
       hostId={selectedLiveHost.hostId}
+      pkLayout={viewerPKState?.roomName === viewerCoHostSession.roomName && (viewerPKState?.status === 'active' || viewerResultVisible)}
       forceHostLeft
       primaryHostId={selectedLiveHost.hostId}
       primaryTapScope={selectedLiveHost.roomName}
@@ -9696,13 +9860,10 @@ function LiveScreen({
       }}
     />
       {viewerPKState?.roomName === viewerCoHostSession.roomName &&
-       viewerPKState.status === 'active' && (
+       (viewerPKState.status === 'active' || viewerResultVisible) && (
         <React.Fragment>
-<ViewerPKPresentation
-          pk={viewerPKState as ViewerPKState}
-          primaryHostId={selectedLiveHost.hostId}
-        />
-        {gloveScope && <PU06GloveHeader key={gloveScope.matchId+'|'+gloveScope.creatorId} glove={glove} onOpen={openBoostStudio} studioOpen={viewerGiftStudioVisible}/>}
+
+        {viewerPKState.status === 'active' && gloveScope && <PU06GloveHeader key={gloveScope.matchId+'|'+gloveScope.creatorId} glove={glove} onOpen={openBoostStudio} studioOpen={viewerGiftStudioVisible}/>}
 </React.Fragment>
       )}
       {/* PU04: current origin side, never the opposite camera tile. */}
@@ -9722,7 +9883,7 @@ function LiveScreen({
           />
       )}
       {viewerPKState?.roomName === viewerCoHostSession.roomName &&
-       viewerPKState.status === 'ended' && (
+       viewerResultVisible && (
         <LivexaPKMVPResult
           key={viewerPKState.matchId}
           leftScore={viewerPKState.hostId === selectedLiveHost.hostId ? viewerPKState.hostScore : viewerPKState.opponentScore}
@@ -9777,20 +9938,38 @@ function LiveScreen({
 </PKLiveKitRoom>
               </View>
 
+              {viewerCoHostSession &&
+                acceptedAudioGuestRoom !== selectedLiveHost.roomName &&
+                selectedLiveHost.mode !== 'multiGuest' &&
+                viewerPKState?.roomName === viewerCoHostSession.roomName &&
+                (viewerPKState.status === 'active' || viewerResultVisible) && (
+                  <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
+                    <ViewerPKPresentation
+          pk={viewerPKState as ViewerPKState}
+          primaryHostId={selectedLiveHost.hostId}
+          ended={viewerResultVisible}
+          mistSeconds={mist.seconds}
+        />
+                  </View>
+              )}
+
               <Pressable
                 style={StyleSheet.absoluteFill}
                 pointerEvents={selectedLiveHost.mode === 'multiGuest' || !!viewerCoHostSession ? 'none' : 'auto'}
                 onPress={handleViewerVideoTap}
               />
 
-              <LivexaLiveGoalHeader
+              <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
+<LivexaLiveGoalHeader
                 roomName={selectedLiveHost.roomName}
                 isHost={false}
               />
+</View>
 
               {/* MULTIGUEST_VIEWER_SHARED_HEADER_V1 */}
 {selectedLiveHost.mode === 'multiGuest' ? (
-  <SharedLiveHeader
+  <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 60 }]}>
+<SharedLiveHeader
     displayName={selectedLiveHost.displayName}
     avatarUrl={selectedLiveHost.avatarUrl}
     onProfilePress={() => setViewerProfileUserId(selectedLiveHost.hostId)}
@@ -9801,6 +9980,7 @@ function LiveScreen({
     isHost={false}
     onClose={closeSelectedLiveViewer}
   />
+</View>
 ) : (
 <View style={{
                 position: 'absolute',
@@ -9810,7 +9990,7 @@ function LiveScreen({
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                zIndex: 20,
+                zIndex: 60,
               }}>
                 <Pressable onPress={() => selectedLiveHost?.hostId && setViewerProfileUserId(selectedLiveHost.hostId)} accessibilityRole="button" accessibilityLabel="Open host LIVE profile" style={{
                   flexDirection: 'row',
@@ -9915,7 +10095,7 @@ function LiveScreen({
                   position: 'absolute',
                   top: viewerCoHostSession && viewerPKState?.status === 'active' && viewerPKState.roomName === viewerCoHostSession.roomName ? 76 : 88,
                   left: 14,
-                  zIndex: 20,
+                  zIndex: 60,
                   height: viewerCoHostSession && viewerPKState?.status === 'active' && viewerPKState.roomName === viewerCoHostSession.roomName ? 22 : 28,
                   paddingHorizontal: 9,
                   borderRadius: 14,
@@ -9925,7 +10105,7 @@ function LiveScreen({
                   flexDirection: 'row',
                   alignItems: 'center',
                 }}>
-                  <Ionicons name="heart" size={13} color="#FF4D78" />
+                  <Ionicons name="heart" size={13} color="#FF3B62" />
                   <Text style={{
                     color: '#FFFFFF',
                     fontSize: 10,
@@ -9937,13 +10117,21 @@ function LiveScreen({
                 </View>
               )}
 
+{viewerHeart && viewerHeart.scope === viewerLikeScope && (
+  <View pointerEvents="none" style={{position:'absolute',right:32,bottom:155,width:58,height:180,zIndex:24}}>
+    <FloatingLiveReaction key={viewerHeart.id} emoji="❤️" onComplete={clearViewerHeart}/>
+  </View>
+)}
 <LivexaGiftBoundaryView boundary="comments" style={{
                 position: 'absolute', left: 14, right: 14, bottom: selectedLiveHost.mode === 'multiGuest' ? 108 : 125,
                 // MULTIGUEST_VIEWER_COMMENTS_POSITION_V1
                 ...(selectedLiveHost.mode === 'multiGuest' ? {
-                  top: width * 1.40 - 50 + 8,
+                  top: cinematicCameraEnd(width) + 8,
                   overflow: 'hidden' as const,
                   justifyContent: 'flex-end' as const,
+                } : viewerCoHostSession && viewerPKState?.roomName === viewerCoHostSession.roomName && (viewerPKState?.status === 'active' || viewerResultVisible) ? {
+                  top: pkCommentsTop(width),
+                  overflow: 'hidden' as const,
                 } : {}),
                 zIndex: 20,
               }} pointerEvents="box-none">
@@ -10087,8 +10275,6 @@ function LiveScreen({
                     setBoostSelection(null);
                     setViewerGiftStudioVisible(true);
                   }}
-                onGuests={() => Alert.alert('Multi-Guest', 'Multi-Guest is available when the host enables it.')}
-                onMore={() => Alert.alert('LIVE options', 'More viewer options will be available here.')}
               />
             </>
           )}
@@ -10103,6 +10289,18 @@ function LiveScreen({
           setViewerGiftStudioVisible(false);
         } : undefined}
         onGloveRecover={glove.recover}
+        timeBusy={timeBusy}
+        onTimeActivate={gloveScope ? async (id,uid)=>{
+          if(timeLock.current || viewerGalleryGiftSelection || viewerGuestGiftRecipient || viewerGalleryPaymentRecoveryPending)throw Error('Time-Maker unavailable');
+          timeLock.current=true;setTimeBusy(true);
+          try { await postPKTime({...gloveScope,inventoryId:id},uid); viewerPKRefreshRef.current?.(); }
+          finally {timeLock.current=false;setTimeBusy(false);}
+        }:undefined}
+        mistBusy={mist.busy}
+        onMistActivate={gloveScope ? async (id,uid)=>{
+          if(viewerGalleryGiftSelection||viewerGuestGiftRecipient||viewerGalleryPaymentRecoveryPending)throw Error("Close Gallery first.");
+          await mist.activate(id,uid);setViewerGiftStudioVisible(false);
+        }:undefined}
         backpackCreatorId={selectedLiveHost?.hostId ?? null}
         backpackOriginRoomName={selectedLiveHost?.roomName ?? null}
         backpackPK={
@@ -10121,7 +10319,7 @@ function LiveScreen({
           (selectedLiveHost.hostId === viewerPKState.hostId ||
            selectedLiveHost.hostId === viewerPKState.opponentId)
             ? { creatorId: selectedLiveHost.hostId,
-                endsAt: Date.parse(viewerPKState.startedAt) + 240000,
+                endsAt: Date.parse(viewerPKState.startedAt) + (240 + (viewerPKState.timeMakerSeconds ?? 0))*1000,
                 hostId: viewerPKState.hostId,
                 opponentId: viewerPKState.opponentId }
             : null
@@ -10219,6 +10417,7 @@ function LiveScreen({
         hostOnlyRecipient={!!boostSelection || selectedLiveHost?.mode === 'multiGuest' /* MULTIGUEST_VIEWER_HOST_ONLY_GIFT_UI_V1 */}
         visible={viewerGiftStudioVisible && selectedLiveHost !== null}
         paidComboScope={selectedLiveHost?.roomName ?? null}
+        realtimeGiftSend={giftRealtimeEnabled && !boostSelection && !viewerGalleryGiftSelection}
         onClose={() => {
           setViewerGiftStudioVisible(false);
           setViewerGuestGiftRecipient(null);
@@ -10235,11 +10434,14 @@ function LiveScreen({
             throw new Error('LIVE host not available.');
           }
           const paymentScope = viewerGiftScope;
+          if (selectedLiveHost.mode === 'multiGuest' && viewerGuestGiftRecipient &&
+              !viewerAudioGuestSeats.some(seat => seat.userId === viewerGuestGiftRecipient.userId))
+            throw new Error('Selected guest is no longer seated.');
           // No wallet debit or Gallery reservation before transport readiness.
           getReadyViewerGiftChannel(paymentScope);
           // MULTIGUEST_VIEWER_PAID_GUEST_RECIPIENT_V1
           if (selectedLiveHost.mode === 'multiGuest' &&
-              viewerGuestGiftRecipient) {
+              viewerGuestGiftRecipient && !giftRealtimeEnabled) {
             const { data: auth, error: authError } =
               await supabase.auth.getUser();
 
@@ -10257,7 +10459,7 @@ function LiveScreen({
             }
           }
 
-           
+
 
           // GALLERY_ATOMIC_PAYMENT_ROUTE_V2
           // Gallery takeover uses atomic ranking validation and payment.
@@ -10388,7 +10590,7 @@ function LiveScreen({
           // RTG06: ordinary solo-viewer gifts may release Studio after confirmed debit.
           // Active PK retains the exact reviewed route/match guard. Special modes wait.
           const fastPKDelivery = !gallerySelection && !boostSelection &&
-            paymentScope.mode === 'solo' && (
+            (paymentScope.mode === 'solo' || giftRealtimeEnabled) && (
               viewerPKState?.status !== 'active' || (
                 viewerPKRoute?.routeKey === paymentScope.routeKey &&
                 viewerPKRoute?.matchId === viewerPKState.matchId
@@ -10405,12 +10607,12 @@ function LiveScreen({
                 throw new Error('LIVE account changed. No payment started.');
               getReadyViewerGiftChannel(paymentScope);
               if (fastPKDelivery) {
-                if (rtgPendingPKDeliveryRef.current >= 4)
+                if (rtgPendingPKDeliveryRef.current >= (giftRealtimeEnabled ? 8 : 4))
                   throw new Error('Gift delivery is catching up. No payment started.');
                 rtgPendingPKDeliveryRef.current += 1;
                 reservedDelivery = true;
               }
-            }).catch(error => {
+            }, {owner: paymentScope.accountId, mode: paymentScope.mode}).catch(error => {
               if (reservedDelivery) rtgPendingPKDeliveryRef.current -= 1;
               throw error;
             });
@@ -10459,7 +10661,7 @@ function LiveScreen({
           }
            // VERIFIED_GIFT_LIVEKIT_PUBLISH_V1
            // Publish only after successful payment. Never charge again.
-           void (async () => {
+           if (!giftRealtimeEnabled || gallerySelection || boostSelection) void (async () => {
              try {
                const { data: sessionData } = await supabase.auth.getSession();
                const accessToken = sessionData.session?.access_token;
@@ -10573,9 +10775,22 @@ function LiveScreen({
            }
 
            // Keep existing Gift Studio progress synchronized.
-           void refreshViewerGifterCoins().catch(error => {
-             console.warn('[GifterLevel] Post-gift refresh failed:', error);
-           });
+           if (giftRealtimeEnabled && !gallerySelection && !boostSelection) {
+             if (
+               viewerAccountRef.current === paymentScope.accountId &&
+               viewerGiftScopeRef.current?.epoch === paymentScope.epoch &&
+               Number.isSafeInteger(lifetimeAfter) &&
+               lifetimeAfter >= 0
+             ) {
+               setViewerGifterLifetimeCoins(previous =>
+                 Math.max(previous, lifetimeAfter)
+               );
+             }
+           } else {
+             void refreshViewerGifterCoins().catch(error => {
+               console.warn('[GifterLevel] Post-gift refresh failed:', error);
+             });
+           }
           const deliverConfirmedGift = async () => {
           const deliveryStartedAt = Date.now();
           // Payment confirmed. Retry only the SAME transaction ID.
@@ -10640,7 +10855,7 @@ function LiveScreen({
     </UniversalGiftOverlayProvider>
       </Modal>
 
-      
+
       <LiveProfileBottomSheet visible={viewerCommentProfileId !== null && selectedLiveHost !== null} userId={viewerCommentProfileId} onClose={() => setViewerCommentProfileId(null)} />
       <LiveProfileBottomSheet
         visible={viewerProfileUserId !== null}
@@ -10981,7 +11196,7 @@ function PopularScreen() {
           Live creators will appear here when real streams are available.
         </Text>
       </View>
-          
+
     </View>
   );
 }
@@ -11075,7 +11290,7 @@ function NotificationsScreen({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NavItem({
+const NavItem = React.memo(function NavItem({
   icon,
   label,
   active = false,
@@ -11099,7 +11314,7 @@ function NavItem({
       <Text style={[styles.navLabel, active && styles.activeNav]}>{label}</Text>
     </Pressable>
   );
-}
+});
 function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibilityChange, onOpenFollowProfile, onOpenFavoritePost }: { onOpenFavoritePost?: (postId: string) => void; viewerId: string; userId: string | null; onBack?: () => void; onMessage?: (userId: string) => void | Promise<void>; onSettingsVisibilityChange?: (visible: boolean) => void; onOpenFollowProfile?: (userId: string) => void }) {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [notificationHostId, setNotificationHostId] = useState<string | null>(null);
@@ -11156,13 +11371,14 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
     reverseFollow?.follows === true;
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !viewerId || userId === viewerId) return;
 
     let cancelled = false;
     let busy = false;
 
     const refreshRelationship = async () => {
-      if (cancelled || busy || followActionLock.current) return;
+      if (cancelled || busy || followActionLock.current ||
+          LivexaMediaAppState.currentState !== 'active') return;
       busy = true;
       const revision = followRevision.current;
 
@@ -11172,7 +11388,7 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
 
         const me = authData.user?.id;
 
-        if (authError || !me || me === userId || cancelled) return;
+        if (authError || !me || me !== viewerId || me === userId || cancelled) return;
 
         const [status, reverse] = await Promise.all([
           getFollowStatus(me, userId),
@@ -11188,15 +11404,17 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
             revision !== followRevision.current) return;
 
         if (!reverse.error) {
-          setReverseFollow({
-            targetId: userId,
-            follows: Boolean(reverse.data),
-          });
+          const follows = Boolean(reverse.data);
+          setReverseFollow(previous =>
+            previous?.targetId === userId && previous.follows === follows
+              ? previous : { targetId: userId, follows });
         }
 
         const verified = { actorId: me, targetId: userId, status };
         confirmedFollowRef.current = verified;
-        setConfirmedFollow(verified);
+        setConfirmedFollow(previous =>
+          previous?.actorId === me && previous.targetId === userId && previous.status === status
+            ? previous : verified);
         setFollowNeedsRecheck(false);
 
       } catch (error) {
@@ -11214,11 +11432,15 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
       }
     }, 3000);
 
+    const subscription = LivexaMediaAppState.addEventListener('change', state => {
+      if (state === 'active') void refreshRelationship();
+    });
     return () => {
       cancelled = true;
       clearInterval(timer);
+      subscription.remove();
     };
-  }, [userId, followBusy]);
+  }, [userId, viewerId, followBusy]);
   const shareProfileLock = useRef(false);
 
   useEffect(() => {
@@ -11241,6 +11463,10 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
     let cancelled = false;
     let busy = false;
     let pending = false;
+    let realtimeHealthy = false;
+    let lastVerifiedAt = 0;
+    let lastAttemptAt = 0;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
     const refreshStats = async () => {
       if (cancelled) return;
@@ -11254,6 +11480,7 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
           followActionLock.current) return;
 
       busy = true;
+      lastAttemptAt = Date.now();
       const revision = followRevision.current;
 
       try {
@@ -11281,12 +11508,10 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
         const likes = readCount(stats.likes);
         if (followers === null || following === null || likes === null) return;
 
-        setProfileStats(previous => ({
-          ...previous,
-          followers,
-          following,
-          likes,
-        }));
+        setProfileStats(previous =>
+          previous.followers === followers && previous.following === following && previous.likes === likes
+            ? previous : { ...previous, followers, following, likes });
+        lastVerifiedAt = Date.now();
         setProfileStatsReady(true);
       } catch {
         // Preserve the last verified statistics.
@@ -11300,9 +11525,15 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
       }
     };
 
-    refreshProfileStatsRef.current = () => {
-      void refreshStats();
+    const scheduleStats = () => {
+      if (cancelled || refreshTimer !== null) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        void refreshStats();
+      }, 150);
     };
+
+    refreshProfileStatsRef.current = scheduleStats;
 
     const channel = supabase
       .channel(
@@ -11316,20 +11547,22 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
           table: 'livexa_profile_stats_signal',
           filter: `profile_id=eq.${userId}`,
         },
-        () => {
-          void refreshStats();
-        }
+        scheduleStats
       )
       .subscribe(status => {
-        if (status === 'SUBSCRIBED') {
-          void refreshStats();
-        }
+        realtimeHealthy = status === 'SUBSCRIBED';
+        if (realtimeHealthy) scheduleStats();
       });
 
     void refreshStats();
 
+    // Realtime-first; reconcile periodically even if a signal was missed.
     const fallback = setInterval(() => {
-      void refreshStats();
+      const now = Date.now();
+      const stale = !lastVerifiedAt || now - lastVerifiedAt >= 120000;
+      if ((!realtimeHealthy || stale) && now - lastAttemptAt >= 15000) {
+        scheduleStats();
+      }
     }, 5000);
 
     const appStateSubscription =
@@ -11343,6 +11576,7 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
       cancelled = true;
       refreshProfileStatsRef.current = () => {};
       clearInterval(fallback);
+      if (refreshTimer !== null) clearTimeout(refreshTimer);
       appStateSubscription.remove();
       void supabase.removeChannel(channel);
     };
@@ -13606,7 +13840,7 @@ const styles = StyleSheet.create({
   multiGuestClose:{marginLeft:'auto',width:44,height:44,borderRadius:22,backgroundColor:'rgba(0,0,0,0.55)',alignItems:'center',justifyContent:'center'},
 
   // MULTIGUEST_FULL_WIDTH_V2
-  multiGuestStage:{height:width*1.40,paddingTop: width * 0.333 + 40,
+  multiGuestStage:{height:cinematicCameraEnd(width)+50,paddingTop: width * 0.333 + 40,
     // MULTIGUEST_STAGE_MOVE_UP_V1
     transform: [{ translateY: -50 }],paddingBottom:0,paddingHorizontal:0,flexDirection:'row',gap:6},
   multiGuestHost:{width:'55%',borderRadius:16,overflow:'hidden',backgroundColor:'#081D22',borderWidth:1,borderColor:'rgba(65,191,165,0.55)',position:'relative'},
@@ -13620,7 +13854,7 @@ const styles = StyleSheet.create({
   multiGuestInvite:{color:'#B9D5E8',fontSize:10,fontWeight:'700',marginTop:7},
 
   // MULTIGUEST_HOST_COMMENTS_MATCH_V1
-  multiGuestComments:{position:'absolute',left:14,right:14,top:width*1.40-50+8,bottom:108,overflow:'hidden',justifyContent:'flex-end',zIndex:45},
+  multiGuestComments:{position:'absolute',left:14,right:14,top:cinematicCameraEnd(width)+8,bottom:108,overflow:'hidden',justifyContent:'flex-end',zIndex:45},
   multiGuestEmptyComment:{color:'#7F8993',fontSize:12},
 
   multiGuestBottom:{position:'absolute',left:14,right:14,bottom:14,flexDirection:'row',alignItems:'flex-end',gap:8},

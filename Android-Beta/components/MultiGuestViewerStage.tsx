@@ -1,3 +1,4 @@
+import { cinematicCameraEnd } from './UniversalGiftFrame';
 import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -21,6 +22,7 @@ type Props = {
   guests: ViewerAudioGuestSeat[];
   localGuestUserId?: string | null;
   onToggleOwnMic?: () => void;
+  onPrimaryVideoTap?: () => void;
   onLeaveOwnSeat?: () => void;
   ownMicBusy?: boolean;
   onSelectGiftGuest?: (guest: ViewerAudioGuestSeat) => void;
@@ -34,6 +36,7 @@ export default function MultiGuestViewerStage({
   guests,
   localGuestUserId,
   onToggleOwnMic,
+  onPrimaryVideoTap,
   onLeaveOwnSeat,
   ownMicBusy = false,
   onSelectGiftGuest,
@@ -45,13 +48,14 @@ export default function MultiGuestViewerStage({
 
   return (
     <View style={[styles.stage, {
-      height: width * 1.40,
+      height: cinematicCameraEnd(width) + 50,
       paddingTop: width * 0.333 + 40,
     // MULTIGUEST_STAGE_MOVE_UP_V1
     transform: [{ translateY: -50 }],
     }]}>
       <LivexaGiftBoundaryView boundary="camera" style={styles.host}>
         <LiveViewerVideoStage hostId={hostId} avatarUrl={avatarUrl} />
+        {onPrimaryVideoTap && <Pressable style={StyleSheet.absoluteFill} onPress={onPrimaryVideoTap} accessibilityLabel="Double tap to like LIVE" />}
         {recipientGift?.recipientType === 'host' ? (
           <MultiGuestRecipientGiftIcon giftId={recipientGift.giftId} />
         ) : null}

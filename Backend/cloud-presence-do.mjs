@@ -26,5 +26,5 @@ export class LivexaPresence extends DurableObject {
   discovery(){return this.#coordinator.discovery();}
   resolveGiftTransport(room,host){return this.#coordinator.resolveGiftTransport(room,host);}
   reservePublisher(actor){return this.#coordinator.reservePublisher(actor);}
-  reconcile(){return this.#coordinator.reconcile();}
+  reconcile(observation=null){return this.#coordinator.reconcile(observation);}
 }

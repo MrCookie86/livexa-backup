@@ -1,4 +1,4 @@
-﻿import { GIFTER_LEVELS, getGifterLevel, getGifterLevelProgress } from './LiveSocial-GifterRankingEngine';
+import { GIFTER_LEVELS, getGifterLevel, getGifterLevelProgress } from './LiveSocial-GifterRankingEngine';
 
 for (const item of GIFTER_LEVELS) {
   const coins = item.minLifetimeCoins;

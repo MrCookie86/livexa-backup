@@ -53,7 +53,8 @@ export async function getActiveLiveHosts(
   includeMetadata = false,
   connectedHostIds?: ReadonlySet<string>,
   scope: 'forYou' | 'following' | 'inbox' = 'forYou',
-  targetHostId?: string
+  targetHostId?: string,
+  skipRanking = false
 ): Promise<ActiveLiveHost[]> {
   // CLIVE03: always intersect database rows with exact verified room IDs.
   const connectedRooms = connectedHostIds && 'rooms' in connectedHostIds
@@ -64,7 +65,7 @@ export async function getActiveLiveHosts(
   let rankingOwnerId: string | undefined;
   let rankedRoomIds: string[] | undefined;
 
-  if (!roomName && !targetHostId && connectedHostIds) {
+  if (!roomName && !targetHostId && connectedHostIds && !skipRanking) {
     const candidates = Array.from(connectedHostIds).filter(
       id => Array.from(connectedRooms.values()).some(room => room.hostId === id) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
     );
@@ -306,7 +307,7 @@ export async function getCoHostLiveCandidates() {
   const connectedIds = await getConnectedLiveHostIds();
 
   // COHOST_CONNECTED_ONLY_V1
-  const activeHosts = (await getActiveLiveHosts())
+  const activeHosts = (await getActiveLiveHosts(undefined, false, connectedIds, 'forYou', undefined, true))
     .filter(host => connectedIds.has(host.hostId))
     .filter(host => host.hostId !== myId);
 
