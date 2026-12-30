@@ -56,7 +56,9 @@ import { Alert,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalParticipant } from '@livekit/react-native';
+import { useLocalParticipant, useRoomContext } from '@livekit/react-native';
+import { ParticipantEvent, RoomEvent } from 'livekit-client';
+import { matchesLiveAccount } from './components/LivexaLiveIdentity';
 import { getGifterLevelProgress } from './LiveSocial-GifterRankingEngine';
 
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -189,11 +191,45 @@ const PK_GIFTER_BADGE_IMAGES = [
   require('./assets/GifterBadges/gifter_lv_50.png'),
 ];
 
+// PK-MIC04: private self control; camera/DP eligibility is deliberately unrelated.
+function canControlPKSelfMic(room: ReturnType<typeof useRoomContext>, userId: string): boolean {
+  const participant = room.localParticipant;
+  return room.state === 'connected' &&
+    participant.permissions?.canPublish === true &&
+    !/^lxp1:/i.test(participant.identity) &&
+    matchesLiveAccount(participant.identity, userId);
+}
+
 function PKPrivateSelfMic({ userId }: { userId: string }) {
+  const room = useRoomContext();
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const busy = useRef(false);
+  const mounted = useRef(false);
+  const grantRevision = useRef(0);
   const [pending, setPending] = useState(false);
-  if (localParticipant.identity !== userId || !localParticipant.permissions?.canPublish) return null;
+  const [, setPermissionRevision] = useState(0);
+
+  useEffect(() => {
+    mounted.current = true;
+    // The participant is mutable: permission/connection updates must repaint
+    // even when the participant object itself has not changed.
+    const sync = () => {
+      grantRevision.current += 1;
+      setPermissionRevision(previous => previous + 1);
+    };
+    room.on(RoomEvent.ConnectionStateChanged, sync);
+    localParticipant.on(ParticipantEvent.ParticipantPermissionsChanged, sync);
+    sync();
+    return () => {
+      mounted.current = false;
+      room.off(RoomEvent.ConnectionStateChanged, sync);
+      localParticipant.off(ParticipantEvent.ParticipantPermissionsChanged, sync);
+    };
+  }, [room, localParticipant]);
+
+  if (room.localParticipant !== localParticipant ||
+      !canControlPKSelfMic(room, userId)) return null;
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -202,20 +238,31 @@ function PKPrivateSelfMic({ userId }: { userId: string }) {
       disabled={pending}
       onPress={async (event) => {
         event.stopPropagation();
-        if (busy.current) return;
+        if (busy.current || !mounted.current ||
+            room.localParticipant !== localParticipant ||
+            !canControlPKSelfMic(room, userId)) return;
         busy.current = true;
         setPending(true);
         try {
+          // Recheck the app session and live grant before changing the real track.
+          const revision = grantRevision.current;
+          const { data, error } = await supabase.auth.getSession();
+          if (error || data.session?.user.id !== userId ||
+              !mounted.current || revision !== grantRevision.current ||
+              room.localParticipant !== localParticipant ||
+              !canControlPKSelfMic(room, userId)) return;
           await localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
         } catch {
-          Alert.alert('Microphone', 'Unable to change microphone. Please try again.');
+          if (mounted.current && canControlPKSelfMic(room, userId)) {
+            Alert.alert('Microphone', 'Unable to change microphone. Please try again.');
+          }
         } finally {
           busy.current = false;
-          setPending(false);
+          if (mounted.current) setPending(false);
         }
       }}
       style={{ position: 'absolute', right: 2, bottom: 0, width: 44, height: 44,
-        alignItems: 'center', justifyContent: 'center', zIndex: 20 }}
+        alignItems: 'center', justifyContent: 'center', zIndex: 20, elevation: 6 }}
     >
       <View pointerEvents="none" style={{ width: 23, height: 23, borderRadius: 12,
         backgroundColor: 'rgba(5,18,24,0.82)', alignItems: 'center', justifyContent: 'center' }}>
@@ -275,6 +322,7 @@ export default function PKBattleScreen({
   const [pkCameraModeBusy, setPkCameraModeBusy] = useState(false);
 
   const [verifiedPKState, setVerifiedPKState] = useState<PKVerifiedState | null>(null);
+  const [pkVerifiedMicRoom, setPkVerifiedMicRoom] = useState<string | null>(null);
 
   const pkCanControlCamera =
     !!pkLocalParticipantId &&
@@ -847,6 +895,7 @@ export default function PKBattleScreen({
           roomName: liveKitRoomName,
         });
         setVerifiedPKState(state);
+        setPkVerifiedMicRoom(liveKitRoomName);
         if (state.status === 'ended') {
           setBattleEnded(true);
           setBattleWinner(state.host_score > state.opponent_score ? 'left' : state.opponent_score > state.host_score ? 'right' : 'tie');
@@ -1897,9 +1946,14 @@ export default function PKBattleScreen({
     !!verifiedPKState &&
     pkCurrentUserId === verifiedPKState.opponent_id;
 
-  // PK_PRIVATE_SELF_MIC_V1
-  const pkSelfMicVisible = pkCanControlCamera &&
-    pkCurrentUserId === pkLocalParticipantId;
+  // Only a verified host in this PK room can mount a private mic button.
+  // Left tile is already swapped for the verified opponent on their own device.
+  const pkSelfMicVisible = !!liveKitRoomName &&
+    pkVerifiedMicRoom === liveKitRoomName &&
+    !!pkCurrentUserId && !!verifiedPKState &&
+    (verifiedPKState.status === 'active' || verifiedPKState.status === 'ended') &&
+    (pkCurrentUserId === verifiedPKState.host_id ||
+      pkCurrentUserId === verifiedPKState.opponent_id);
 
   const handlePKVideoTileTap = (side: 'left' | 'right') => {
     if (!pkCurrentUserId) return;
@@ -2082,7 +2136,8 @@ export default function PKBattleScreen({
 {__DEV__ && !verifiedPKState && <PKSpeedChallengeTestMode onMultiplierChange={setSpeedTestMultiplier} />}
 
         <View style={{ flex: 1, flexDirection: "row" }}>
-        <Pressable style={styles.playerPanel} onPress={() => handlePKVideoTileTap('left')}>
+        <View style={styles.playerPanel}>
+        <Pressable style={{ flex: 1 }} onPress={() => handlePKVideoTileTap('left')}>
 
           {permission?.granted ? (
 
@@ -2159,10 +2214,15 @@ export default function PKBattleScreen({
               {displayName?.trim() || username || 'Live Creator'}
             </Text>
           </View>
-          {pkSelfMicVisible && pkCurrentUserId && liveKitRoomName && (
-            <PKPrivateSelfMic userId={pkCurrentUserId} />
+        </Pressable>
+          {/* A sibling of the tile press target, above the camera/DP and tint. */}
+          {pkSelfMicVisible && pkCurrentUserId && verifiedPKState && (
+            <PKPrivateSelfMic
+              key={JSON.stringify([liveKitRoomName, verifiedPKState.match_id, pkCurrentUserId])}
+              userId={pkCurrentUserId}
+            />
           )}
-</Pressable>
+        </View>
 
 
 
@@ -2315,7 +2375,7 @@ export default function PKBattleScreen({
 
                 </View>
 
-                  
+
 
               </Pressable>
 
@@ -2386,7 +2446,7 @@ export default function PKBattleScreen({
 
                 </View>
 
-                  
+
 
               </Pressable>
 
@@ -2400,7 +2460,7 @@ export default function PKBattleScreen({
 
       </LivexaGiftBoundaryView>
 
-            
+
       {pkShowComments && liveComments.length > 0 &&
         (!giftRendererVisible || isUniversalCinematicGift(activeGift)) &&
         (!sharedGiftAnimationVisible || sharedCinematicGiftVisible) && (
@@ -2588,7 +2648,7 @@ export default function PKBattleScreen({
           <View pointerEvents="auto" style={styles.giftPanel} onStartShouldSetResponder={() => false} onResponderGrant={() => console.log("[GiftDebug] PANEL GRANT")}>
 
             <View style={styles.giftPanelHandle} />
-            
+
             {/* GIFTER_DIAMOND_STRIP */}
             <View
               style={{

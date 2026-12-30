@@ -1,7 +1,5 @@
 import { prepareLocalVap } from './RemoteVapCacheEngine';
 import { loadAdminGiftPreview } from './RemoteGiftAdminPreviewEngine';
-import { prepareRemoteGiftAudio } from './RemoteGiftAudioCacheEngine';
-import { prepareRemoteVap } from './RemoteVapCacheEngine';
 import { mapRemoteGift } from './RemoteGiftPresentationMapper';
 import { loadRemoteGiftCatalog, type RemoteGift } from './RemoteGiftCatalogEngine';
 import { getVapGiftAsset } from './VapGiftAssetRegistry';
@@ -292,26 +290,8 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, realtime
       if (cancelled) return;
 
     if (gift.remoteAsset) {
-      // REMOTE_AUDIO_PRELOAD_V1
-      if (gift.remoteAsset.audioUri) {
-        void prepareRemoteGiftAudio(
-          gift.id,
-          gift.remoteAsset.version,
-          gift.remoteAsset.audioUri
-        ).catch(error => {
-          console.warn('[RemoteAudioPreload] Failed:', error);
-        });
-      }
-
-      // REMOTE_VAP_PRELOAD_V1
-      void prepareRemoteVap(
-        gift.id,
-        gift.remoteAsset.version,
-        gift.remoteAsset.animationUri
-      ).catch(error => {
-        console.warn('[RemoteVAPPreload] Failed:', error);
-      });
-
+      // Browsing gifts must not download full animations or audio.
+      // The existing event renderer prepares assets on actual playback.
       void ExpoImage.prefetch(
         gift.remoteAsset.thumbnailUri,
         'memory-disk'
@@ -946,7 +926,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, realtime
               </Pressable>
 
 
-  
+
               <View style={styles.tiktokRechargeGroup}>
   <Pressable
     onPress={onRechargePress}
@@ -959,7 +939,7 @@ export default function SharedLiveGiftStudio({ visible, paidComboScope, realtime
     <Ionicons name="chevron-forward" size={16} color="#AAAAAA" />
   </Pressable>
 </View>
-              
+
             </View>
           </View>
         </View>
@@ -1185,23 +1165,3 @@ const styles = StyleSheet.create({
   },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.09)' }, rechargeOption: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 4, height: 39 }, rechargeText: { color: '#FE2C55', fontSize: 13, fontWeight: '700' }, sendButton: { height: 39, paddingHorizontal: 20, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: '#55E889' }, sendButtonDisabled: { opacity: 0.45 }, sendText: { color: '#06120A', fontSize: 12, fontWeight: '900' },
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

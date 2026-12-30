@@ -6,7 +6,9 @@ import {
 import { resolveVideoPosts } from './components/LivexaVideoPrivacyEngine';
 import { isFreshProfileVideoUrl } from './components/LivexaProfilePlayerPool';
 import { canUseLivexaFeedCache } from './components/LivexaFeedCacheSession';
-import { getCachedFeedSource, usePersistentFeedFill } from './components/LivexaOfflineFeedWindow';
+import { feedCacheObject, validFeedDiskMeta, FEED_CACHE_TTL } from './components/LivexaFeedDiskPolicy';
+import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
+import { getCachedFeedSource } from './components/LivexaOfflineFeedWindow';
 import { feedStartupTrace } from './components/LivexaFeedStartupTrace';
 import { useLivexaWatchHistory } from './components/LivexaActivityEngine';
 import { useLivexaRecommendationWatch } from './components/LivexaRecommendationWatchEngine';
@@ -1042,9 +1044,38 @@ function applyFeedBufferPolicy(player: FeedPlayer, playing: boolean) {
 // The slot identity is the authorized lease, NOT the eventual disk filename.
 // Promoting the standby never replaces a ready player merely because a cache
 // download finished. Disk-source failure falls back to the same fresh lease.
+// Native cache is optional: a live lease and strong server validator are required.
+async function verifiedNativeFeedSource(uri: string, owner?: string) {
+  const plain = { uri, useCaching: false };
+  const allowed = () => Platform.OS === 'android' && !!owner &&
+    isFreshProfileVideoUrl(uri) && canUseLivexaFeedCache(owner);
+  const object = feedCacheObject(uri, process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
+  if (!object || !allowed()) return plain;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const response = await Promise.race([
+      fetch(uri, { method: 'HEAD', signal: controller.signal, headers: { 'Cache-Control': 'no-cache' } }),
+      new Promise<null>(resolve => { timer = setTimeout(() => { controller.abort(); resolve(null); }, 350); }),
+    ]);
+    if (!response?.ok || controller.signal.aborted || !allowed() || (response.url && response.url !== uri)) return plain;
+    const size = Number(response.headers.get('content-length'));
+    const etag = response.headers.get('etag');
+    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if ((type !== 'video/mp4' && type !== 'application/octet-stream') || !etag ||
+        !validFeedDiskMeta({ size, etag, savedAt: Date.now() }, Date.now())) return plain;
+    const key = await digestStringAsync(CryptoDigestAlgorithm.SHA256,
+      JSON.stringify([owner, object, size, etag, Math.floor(Date.now() / FEED_CACHE_TTL)]));
+    if (!allowed() || !/^[a-f0-9]{64}$/i.test(key)) return plain;
+    return { uri, useCaching: true, headers: { 'X-Livexa-Local-Cache-Key': key.toLowerCase(), 'If-Match': etag } };
+  } catch { return plain; }
+  finally { if (timer !== undefined) clearTimeout(timer); }
+}
 function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, cacheOwner?: string) {
   const [loaded, setLoaded] = useState<string | null>(null);
   const actual = useRef<string | null>(null);
+  const actualOwner = useRef<string | undefined>(undefined);
+  const nativeCached = useRef(false);
   const local = useRef<Awaited<ReturnType<typeof getCachedFeedSource>>>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const generation = useRef(0);
@@ -1053,19 +1084,20 @@ function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, c
     let fallbackBusy = false;
     const active = () => generation.current === token;
     const fresh = () => !!uri && isFreshProfileVideoUrl(uri);
-    if (!playing || actual.current !== uri) {
+    if (!playing || actual.current !== uri || actualOwner.current !== cacheOwner) {
       try { player.pause(); } catch {}
     }
     const releaseLocal = () => { local.current?.release(); local.current = null; };
     const remote = async () => {
       releaseLocal();
+      nativeCached.current = false;
       await player.replaceAsync(uri && fresh() ? { uri, useCaching: false } : null);
     };
     const fallback = () => {
-      if (!active() || fallbackBusy || !local.current || actual.current !== uri || !fresh()) return;
+      if (!active() || fallbackBusy || (!local.current && !nativeCached.current) || actual.current !== uri || !fresh()) return;
       fallbackBusy = true;
       queue.current = queue.current.catch(() => {}).then(async () => {
-        if (!active() || !local.current || !fresh()) return;
+        if (!active() || (!local.current && !nativeCached.current) || !fresh()) return;
         try {
           await remote();
           if (active() && fresh() && playing) player.play();
@@ -1084,7 +1116,7 @@ function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, c
       try {
         if (uri && !fresh()) { player.pause(); setLoaded(null); return; }
         if (uri) applyFeedBufferPolicy(player, playing);
-        if (actual.current !== uri) {
+        if (actual.current !== uri || actualOwner.current !== cacheOwner) {
           setLoaded(null);
           player.pause();
           actual.current = null;
@@ -1093,18 +1125,22 @@ function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, c
           if (!active() || (uri && !fresh()) || (source && !canUseLivexaFeedCache(cacheOwner))) { source?.release(); return; }
           local.current = source;
           try {
-            await player.replaceAsync(uri ? { uri: source?.uri ?? uri, useCaching: false } : null);
+            const prepared = uri ? (source ? { uri: source.uri, useCaching: false } : await verifiedNativeFeedSource(uri, cacheOwner)) : null;
+            if (!active() || (uri && !fresh()) || (prepared?.useCaching && !canUseLivexaFeedCache(cacheOwner))) { releaseLocal(); return; }
+            nativeCached.current = !!prepared?.useCaching;
+            await player.replaceAsync(prepared);
           } catch (error) {
-            if (!local.current || !active() || !fresh()) throw error;
+            if ((!local.current && !nativeCached.current) || !active() || !fresh()) throw error;
             await remote();
           }
           actual.current = uri;
+          actualOwner.current = cacheOwner;
         }
         if (!active()) return;
-        if (uri && (!fresh() || (local.current && !canUseLivexaFeedCache(cacheOwner)))) { player.pause(); releaseLocal(); actual.current = null; setLoaded(null); return; }
+        if (uri && (!fresh() || ((local.current || nativeCached.current) && !canUseLivexaFeedCache(cacheOwner)))) { player.pause(); releaseLocal(); actual.current = null; setLoaded(null); return; }
         setLoaded(uri);
         if (playing && uri) player.play(); else player.pause();
-        if (local.current && player.status === 'error') fallback();
+        if ((local.current || nativeCached.current) && player.status === 'error') fallback();
       } catch {
         actual.current = null;
         releaseLocal();
@@ -1117,7 +1153,7 @@ function useFeedSlot(player: FeedPlayer, uri: string | null, playing: boolean, c
     return () => { generation.current++; status.remove(); };
   }, [player, uri, playing, cacheOwner]);
   useEffect(() => () => { local.current?.release(); local.current = null; }, []);
-  return loaded === uri && uri !== null && isFreshProfileVideoUrl(uri) ? player : null;
+  return loaded === uri && uri !== null && actualOwner.current === cacheOwner && isFreshProfileVideoUrl(uri) && (!nativeCached.current || canUseLivexaFeedCache(cacheOwner)) ? player : null;
 }
 function feedVideoUri(item?: FeedItem): string | null {
   return item && !item.id.startsWith('demo-') && item.video ? item.video : null;
@@ -1154,7 +1190,7 @@ function useSmartFeedPlayers(items: FeedItem[], index: number, enabled: boolean,
   const slotA = useFeedSlot(a, even ? current : standby, even && !!current, even ? currentOwner : standbyOwner);
   const slotB = useFeedSlot(b, even ? standby : current, !even && !!current, even ? standbyOwner : currentOwner);
   const active = even ? slotA : slotB;
-  const preparedStandby = even ? slotB : slotA;
+
   // At most one standby. Start only after foreground playback is ready,
   // and don't repeatedly tear down the same buffered source on status events.
   useEffect(() => {
@@ -1174,7 +1210,8 @@ function useSmartFeedPlayers(items: FeedItem[], index: number, enabled: boolean,
     check();
     return () => { stop(); status.remove(); playing.remove(); };
   }, [active, key, preloadKey]);
-  usePersistentFeedFill(current, currentOwner, active, preparedStandby, !!next, enabled && !!currentOwner);
+  // BW07-H: do not download a second full copy while the player streams.
+  // Existing authorized disk hits remain available; standby promotion is unchanged.
   return active;
 }
 type FeedVideoPageProps = {
@@ -7395,7 +7432,7 @@ ${item.video}`,
           <Ionicons name={savedVideo?.id===item.id && savedVideo.favorite ? 'bookmark' : 'bookmark-outline'} size={actionSize} color={savedVideo?.id===item.id && savedVideo.favorite ? '#19F45B' : '#FFFFFF'}/>
           <Text style={styles.count}>{savedVideo?.id===item.id ? formatCount(savedVideo.count) : ''}</Text>
         </Pressable>
-        <Pressable style={styles.action} onPress={()=>{if(remoteItem && !item.id.startsWith('demo-'))setRepostTarget(item.id);}}> 
+        <Pressable style={styles.action} onPress={()=>{if(remoteItem && !item.id.startsWith('demo-'))setRepostTarget(item.id);}}>
 
 
 
@@ -7459,7 +7496,7 @@ ${item.video}`,
 
 
 
-        
+
 
 
 
@@ -10761,10 +10798,3 @@ top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#080C10' },
 
 
 });
-
-
-
-
-
-
-

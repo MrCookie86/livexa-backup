@@ -60,13 +60,13 @@ function removeFile(file: File): void {
   if (file.exists) file.delete();
 }
 
-function reserveSpace(dir: Directory, required: number): void {
+function reserveSpace(dir: Directory, required: number, activePartial: string): void {
   const files = dir.list().filter(
     (entry): entry is File => entry instanceof File
   );
 
   for (const file of files) {
-    if (file.name.endsWith('.part')) removeFile(file);
+    if (file.name.endsWith('.part') && file.name !== activePartial) removeFile(file);
   }
 
   const assets = files.filter(
@@ -129,7 +129,7 @@ export async function prepareRemoteGiftAsset(
     }
 
     removeFile(finalFile);
-    reserveSpace(dir, MAX_ASSET_SIZE);
+    // Reserve only the validated actual size before committing the temporary file.
 
     try {
       console.log('[RemoteGiftCache] DOWNLOAD:', key);
@@ -145,6 +145,7 @@ export async function prepareRemoteGiftAsset(
         throw new Error('Invalid downloaded VAP size');
       }
 
+      reserveSpace(dir, downloaded.size, tempFile.name);
       downloaded.moveSync(finalFile);
 
       if (!finalFile.exists || finalFile.size <= 0) {

@@ -136,7 +136,7 @@ function createVerifiedGiftPublisher({
 
       if (
         !room ||
-        !['solo', 'multiGuest', 'pk'].includes(room.mode)
+        !['solo', 'multiGuest'].includes(room.mode)
       ) {
         return sendJSON(res, 403, {
           error: 'LIVE room not active'
@@ -144,7 +144,7 @@ function createVerifiedGiftPublisher({
       }
 
       if (
-        ['solo', 'pk'].includes(room.mode) &&
+        room.mode === 'solo' &&
         transaction.recipient_id !== room.host_id
       ) {
         return sendJSON(res, 403, {

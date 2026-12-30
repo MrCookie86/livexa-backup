@@ -47,7 +47,7 @@ function createCoordinator({storage,makeEngine,clock=Date.now}){
   return {
     discovery:()=>run(e=>e.discovery()),
     resolveGiftTransport:(room,host)=>run(e=>e.resolveGiftTransport(room,host)),
-    reconcile:(observation=null)=>run(async e=>{await e.reconcile(observation);return true;}),
+    reconcile:(observation=null)=>run(async e=>{return (await e.reconcile(observation))??{idle:false};}),
     reservePublisher:actor=>run(e=>{
       if(typeof actor!=='string'||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actor)))throw Error('Invalid publisher');
       if(e.isClosing(actor))return false;

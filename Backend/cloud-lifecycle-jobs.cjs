@@ -373,8 +373,8 @@ return async function runLive(){
     await presence.reconcile({invalid:true});
     throw Error('LIVE verification incomplete');
   }
-  await presence.reconcile(rooms.length===0 ? {empty:true,observedAt} : null);
-  return {busy:active.length>0};
+  const result=await presence.reconcile(rooms.length===0 ? {empty:true,observedAt} : null);
+  return {busy:active.length>0,idle:rooms.length===0&&result?.idle===true};
 };
 }
 function createRewardJob(admin){
@@ -387,7 +387,8 @@ function createRewardJob(admin){
    const row=Array.isArray(data)?data[0]:data;
    if(!row||typeof row!=='object')throw Error('Invalid reward result');
    const busy=['settled_jobs','failed_jobs','delivered_notifications','failed_notifications'].some(k=>Number(row[k])>0);
-   return {busy};
+   const idle=['settled_jobs','failed_jobs','delivered_notifications','failed_notifications'].every(k=>row[k]===0||row[k]==='0');
+   return {busy,idle};
   }finally{clearTimeout(timer);}
  };
 }

@@ -2,7 +2,7 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROOM=/^live-social-[a-zA-Z0-9-]{3,110}$/;
 const GIFT=/^[a-zA-Z0-9_-]{1,128}$/;
-const paths=new Set(['/api/pk/glove/activate','/api/pk/glove/state','/api/pk/glove/send','/api/pk/glove/receipt','/api/pk/glove/host-display','/api/pk/mist/activate','/api/pk/mist/state','/api/pk/mist/host-display','/api/pk/time/activate']);
+const paths=new Set(['/api/pk/glove/activate','/api/pk/glove/state','/api/pk/glove/send','/api/pk/glove/receipt','/api/pk/glove/host-display']);
 const active=p=>p && (p.state===2 || p.state==='ACTIVE');
 function fault(status,message){return Object.assign(new Error(message),{status});}
 async function body(req){
@@ -29,10 +29,10 @@ function createGloveHandler(deps){
     const route=await resolveRoute(admin,input.originRoomName);
     if(!route||route.originRoomName!==input.originRoomName||route.streamRoomName!==input.streamRoomName||
       route.matchId!==input.matchId||!UUID.test(route.originHostId||''))throw fault(403,'PK route mismatch');
-    const m=await admin.from('pk_matches').select('id,host_id,opponent_id,status,started_at,time_maker_seconds').eq('id',route.matchId).maybeSingle();
+    const m=await admin.from('pk_matches').select('id,host_id,opponent_id,status,started_at').eq('id',route.matchId).maybeSingle();
     if(m.error)throw fault(503,'PK verification unavailable');
     const match=m.data;const now=Date.now(),start=Date.parse(match?.started_at||'');
-    if(!match||match.status!=='active'||!Number.isFinite(start)||!Number.isSafeInteger(match.time_maker_seconds)||match.time_maker_seconds<0||now<start||now>=start+240000+1000*match.time_maker_seconds||
+    if(!match||match.status!=='active'||!Number.isFinite(start)||now<start||now>=start+240000||
       ![match.host_id,match.opponent_id].includes(route.originHostId)||[match.host_id,match.opponent_id].includes(actor))throw fault(403,'Active viewer required');
     const ps=await roomService.listParticipants(route.streamRoomName);
     const binding=p=>{try{return !isPreview(p.identity)&&active(p)?resolveBinding(route.streamRoomName,p):null;}catch{return null;}};
@@ -49,17 +49,16 @@ function createGloveHandler(deps){
   // PU07: connected publisher may read only its own side.
   async function hostDisplay(actor,session,input){
     if(!UUID.test(input.matchId||'')||!ROOM.test(input.streamRoomName||''))throw fault(400,'Invalid PK scope');
-    const m=await admin.from('pk_matches').select('id,host_id,opponent_id,status,started_at,time_maker_seconds').eq('id',input.matchId).maybeSingle();
+    const m=await admin.from('pk_matches').select('id,host_id,opponent_id,status,started_at').eq('id',input.matchId).maybeSingle();
     if(m.error)throw fault(503,'PK verification unavailable');
     const match=m.data;const now=Date.now(),start=Date.parse(match?.started_at||'');
-    if(!match||match.id!==input.matchId||match.status!=='active'||!Number.isFinite(start)||!Number.isSafeInteger(match.time_maker_seconds)||match.time_maker_seconds<0||now<start||now>=start+240000+1000*match.time_maker_seconds||
+    if(!match||match.id!==input.matchId||match.status!=='active'||!Number.isFinite(start)||now<start||now>=start+240000||
       ![match.host_id,match.opponent_id].includes(actor))throw fault(403,'Active PK host required');
     const ps=await roomService.listParticipants(input.streamRoomName);
     const bound=ps.map(p=>{try{return {p,b:!isPreview(p.identity)&&active(p)?resolveBinding(input.streamRoomName,p):null};}catch{return {p,b:null};}});
     const publisher=({p,b},id)=>b?.userId===id&&p.permission?.canPublish===true&&p.permission?.hidden!==true;
     for(const id of [match.host_id,match.opponent_id])if(!bound.some(v=>publisher(v,id)))throw fault(403,'PK publishers not connected');
     if(bound.filter(v=>publisher(v,actor)&&v.b.sessionId===session).length!==1)throw fault(403,'Connected host session required');
-    if(input.mistStatus===true)return rpc(admin,'livexa_mist_status',{p_match:match.id,p_creator:actor});
     return rpc(admin,'livexa_pu07_display',{p_actor:actor,p_session:session,p_match:match.id,
       p_creator:actor,p_origin:null,p_stream:input.streamRoomName,p_host:true});
   }
@@ -80,18 +79,9 @@ function createGloveHandler(deps){
         if(!UUID.test(x.requestId||''))throw fault(400,'Invalid request ID');
         return sendJSON(res,200,await rpc(userClient(bearer[1]),'livexa_pu05_receipt',{p_request:x.requestId}));
       }
-      if(req.url.endsWith('/host-display'))return sendJSON(res,200,await hostDisplay(actor,session,{...x,mistStatus:req.url==='/api/pk/mist/host-display'}));
+      if(req.url.endsWith('/host-display'))return sendJSON(res,200,await hostDisplay(actor,session,x));
       const args=await viewer(actor,session,x);
       if(await rpc(userClient(bearer[1]),'livexa_can_view_account_content',{p_owner_id:args.p_creator})!==true)throw fault(403,'Creator access denied');
-      if(req.url==='/api/pk/mist/state')return sendJSON(res,200,await rpc(admin,'livexa_mist_status',{p_match:args.p_match,p_creator:args.p_creator}));
-      if(req.url==='/api/pk/time/activate'){
-        if(!UUID.test(x.inventoryId||''))throw fault(400,'Invalid Time-Maker ID');
-        return sendJSON(res,200,await rpc(admin,'livexa_time03_activate',{...args,p_inventory:x.inventoryId}));
-      }
-      if(req.url==='/api/pk/mist/activate'){
-        if(!UUID.test(x.inventoryId||''))throw fault(400,'Invalid Mist ID');
-        return sendJSON(res,200,await rpc(admin,'livexa_mist_activate',{...args,p_inventory:x.inventoryId}));
-      }
       if(req.url.endsWith('/state'))return sendJSON(res,200,await rpc(admin,'livexa_pu07_display',{...args,p_host:false}));
       if(req.url.endsWith('/activate')){
         if(!UUID.test(x.inventoryId||''))throw fault(400,'Invalid Glove ID');

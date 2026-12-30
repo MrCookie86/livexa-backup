@@ -1,6 +1,7 @@
 import { cinematicCameraEnd } from './UniversalGiftFrame';
 import { LivexaGiftBoundaryView } from './LivexaGiftBannerGeometry';
 import React from 'react';
+import {GuestRequestTile, type SeatRequest, type SeatAction} from './LivexaGuestSeatRequest';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import LiveViewerVideoStage from './LiveViewerVideoStage';
 import MultiGuestVoiceIndicator from './MultiGuestVoiceIndicator';
@@ -17,6 +18,11 @@ export type ViewerAudioGuestSeat = {
 };
 
 type Props = {
+  requests?: SeatRequest[];
+  requestEnabled?: boolean;
+  requestBusy?: boolean;
+  requesterId?: string|null;
+  onSeatAction?: (action:SeatAction,seat:number,request?:SeatRequest)=>void;
   hostId: string;
   avatarUrl?: string | null;
   guests: ViewerAudioGuestSeat[];
@@ -31,6 +37,7 @@ type Props = {
 };
 
 export default function MultiGuestViewerStage({
+  requests=[], requestEnabled=false, requestBusy=false, requesterId, onSeatAction,
   hostId,
   avatarUrl,
   guests,
@@ -70,6 +77,14 @@ export default function MultiGuestViewerStage({
             seat => seat.seatNumber === index + 1
           );
 
+          const pending=requests.find(q=>q.seatNumber===index+1);
+          const own=!!pending&&pending.userId===requesterId;
+          const canRequest=requestEnabled&&!!onSeatAction&&!!requesterId&&!requests.some(q=>q.userId===requesterId)&&!guests.some(g=>g.userId===requesterId);
+          // A joined request can retry after a lost response, only while the viewer has not yet changed role.
+          if(pending&&(!guest||(own&&pending.state==='joined'&&requestEnabled)))return <View key={index} style={styles.slot}>
+            <GuestRequestTile request={pending} host={false} own={own&&requestEnabled} busy={requestBusy}
+              onAction={action=>onSeatAction?.(action,index+1,pending)}/>
+          </View>;
           return (
             <View key={index} style={styles.slot}>
               {/* MULTIGUEST_OWN_SLOT_LEAVE_X_V1 */}
@@ -142,7 +157,7 @@ export default function MultiGuestViewerStage({
                        }}
                      />
                    ) : null}
-                   
+
                     {/* MULTIGUEST_VIEWER_FOLLOW_PLUS_V1 */}
                     {guestFollow.ready &&
                      guestFollow.myId !== null &&
@@ -235,10 +250,13 @@ export default function MultiGuestViewerStage({
                 </>
               ) : (
                 <>
-                  <View style={styles.emptyAvatar}>
-                    <Text style={styles.plus}>+</Text>
-                  </View>
-                  <Text style={styles.emptyLabel}>Guest seat</Text>
+                  {canRequest?<Pressable accessibilityRole="button" accessibilityLabel={`Request guest seat ${index+1}`}
+                    disabled={requestBusy} onPress={()=>onSeatAction?.('request',index+1)}
+                    style={{alignItems:'center',justifyContent:'center',width:'100%',height:'100%'}}>
+                    <View style={styles.emptyAvatar}><Text style={styles.plus}>+</Text></View>
+                    <Text style={styles.emptyLabel}>Request seat</Text>
+                  </Pressable>:<><View style={styles.emptyAvatar}><Text style={styles.plus}>+</Text></View>
+                    <Text style={styles.emptyLabel}>Guest seat</Text></>}
                 </>
               )}
             </View>
@@ -342,12 +360,3 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
 });
-
-
-
-
-
-
-
-
-

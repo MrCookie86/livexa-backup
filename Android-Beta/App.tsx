@@ -84,6 +84,7 @@ import { LivexaEnhanceSheet } from './components/LivexaBeautyPanel';
 import LivexaBeautyPreview, { type BeautyPreviewHandle } from './components/LivexaBeautyPreview';
 import LiveAudienceControls from './components/LiveAudienceControls';
 import MultiGuestViewerStage from './components/MultiGuestViewerStage';
+import {GuestRequestTile,useGuestSeatRequests} from './components/LivexaGuestSeatRequest';
 import type { ViewerAudioGuestSeat } from './components/MultiGuestViewerStage';
 
 import { sendVerifiedPKDoubleTap } from './components/PKDoubleTapService';
@@ -333,6 +334,7 @@ function SharedLiveGiftStudio(
 }
 import CoinsWalletScreen from './components/CoinsWalletScreen';
 import LiveSocialSettingsScreen from './components/LiveSocialSettingsScreen';
+import LivexaCreatorFinanceScreen from './components/LivexaCreatorFinanceScreen';
 import ProfileFollowListScreen from './components/ProfileFollowListScreen';
 import LiveProfileBottomSheet from './components/LiveProfileBottomSheet';
 import InboxScreen, { InboxChatScreen, type InboxItem } from './LiveSocial-InboxScreen.image-voice-working';
@@ -3580,7 +3582,7 @@ contentContainerStyle={styles.tabs}
         ) : activeTab === 'Premium' ? (
           <PremiumScreen onClose={() => setActiveTab('For You')} />
         ) : activeTab === 'Profile' ? (
-          <ProfileScreen key={authSession.user.id + ":" + (selectedProfileUserId ?? authSession.user.id)} viewerId={authSession.user.id} userId={selectedProfileUserId ?? authSession.user.id} onBack={() => { setSelectedProfileUserId(null); setActiveTab(profileReturnTab); }} onOpenFavoritePost={postId => {
+          <ProfileScreen onOpenLive={() => setActiveTab('LiveSetup')} onOpenDrafts={showCreationDrafts} key={authSession.user.id + ":" + (selectedProfileUserId ?? authSession.user.id)} viewerId={authSession.user.id} userId={selectedProfileUserId ?? authSession.user.id} onBack={() => { setSelectedProfileUserId(null); setActiveTab(profileReturnTab); }} onOpenFavoritePost={postId => {
   const recipientId = authSession.user.id;
   const eventId = 'favorite-' + postId + '-' + Date.now();
   setPushFeedKey(eventId);
@@ -3655,6 +3657,7 @@ contentContainerStyle={styles.tabs}
   onPushLiveConsumed={consumePushLive}
   acceptedAudioGuestRoom={acceptedAudioGuestRoom}
   onAudioGuestLeft={() => setAcceptedAudioGuestRoom(null)}
+  onAudioGuestJoined={room => setAcceptedAudioGuestRoom(room)}
 />
         ) : activeTab === 'Nearby' ? (
           <NearbyScreen />
@@ -6670,6 +6673,7 @@ function BottomLiveScreen({
     avatarUrl: string | null;
     points?: number;
   }>>([]);
+  const hostSeatRequests=useGuestSeatRequests(sharedLiveRoomName,hostProfileUserId);
   // MULTIGUEST_RECIPIENT_ICON_HOST_V1
   const [recipientGiftIcon, setRecipientGiftIcon] = useState<VerifiedGiftComment | null>(null);
 
@@ -6917,8 +6921,10 @@ function BottomLiveScreen({
 
         if (mounted) {
           setAudioGuestSeats(result.guests);
+          hostSeatRequests.receive(result);
         }
       } catch (error) {
+        if(mounted) hostSeatRequests.receive(null);
         console.error('AUDIO_GUEST_SEATS_FETCH_ERROR:', error);
       }
     };
@@ -6946,7 +6952,7 @@ function BottomLiveScreen({
       mounted = false;
       clearInterval(refreshTimer);
     };
-  }, [sharedLiveRoomName]);
+  }, [sharedLiveRoomName,hostProfileUserId]);
 
 
   useEffect(() => {
@@ -7101,6 +7107,11 @@ function BottomLiveScreen({
               (seat) => seat.seatNumber === index + 1
             );
 
+            const pending=hostSeatRequests.rows.find(q=>q.seatNumber===index+1);
+            if(!guest&&pending) return <View key={index} style={styles.multiGuestSlot}>
+              <GuestRequestTile request={pending} host own={false} busy={hostSeatRequests.busy}
+                onAction={action=>void hostSeatRequests.action(action,index+1,pending)}/>
+            </View>;
             return (
               <Pressable
                 key={index}
@@ -8146,6 +8157,7 @@ function LiveScreen({
   sharedRoomName,
   acceptedAudioGuestRoom,
   onAudioGuestLeft,
+  onAudioGuestJoined,
 }: {
   viewerAccountId: string | null;
   onIntegratedLiveExit?: () => void;
@@ -8162,6 +8174,7 @@ function LiveScreen({
   onPushLiveConsumed?: (eventId: string) => void;
   acceptedAudioGuestRoom?: string | null;
   onAudioGuestLeft?: () => void;
+  onAudioGuestJoined?: (room:string)=>void;
 }) {
   const [filter, setFilter] = useState('All');
   const [selectedLiveHost, setSelectedLiveHost] = useState<ActiveLiveHost | null>(null);
@@ -8380,6 +8393,12 @@ function LiveScreen({
     };
   }, [selectedLiveHost?.roomName, selectedLiveHost?.hostId]);
 
+  const viewerSeatRequests=useGuestSeatRequests(
+    selectedLiveHost?.mode==='multiGuest'?selectedLiveHost.roomName:null,viewerAccountId,room=>{
+      viewerLaunchRef.current?.cancel();
+      viewerLaunchRef.current=null;
+      onAudioGuestJoined?.(room);
+    });
   // MULTIGUEST_VIEWER_REAL_SEATS_V1
   const [viewerAudioGuestSeats, setViewerAudioGuestSeats] =
     useState<ViewerAudioGuestSeat[]>([]);
@@ -8425,9 +8444,11 @@ function LiveScreen({
 
         if (!cancelled) {
           setViewerAudioGuestSeats(result.guests);
+          viewerSeatRequests.receive(result);
         }
       } catch (error) {
         if (!cancelled) {
+          viewerSeatRequests.receive(null);
           console.warn('[MultiGuestViewer] Seats:', error);
         }
       } finally {
@@ -8442,7 +8463,7 @@ function LiveScreen({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [selectedLiveHost?.roomName, selectedLiveHost?.mode]);
+  }, [selectedLiveHost?.roomName, selectedLiveHost?.mode, viewerAccountId]);
   const [viewerGiftStudioVisible, setViewerGiftStudioVisible] = useState(false);
   const [viewerGalleryGiftSelection, setViewerGalleryGiftSelection] = useState<{
     giftId: string;
@@ -9796,6 +9817,11 @@ function LiveScreen({
     hostId={selectedLiveHost.hostId}
     avatarUrl={selectedLiveHost.avatarUrl}
     guests={viewerAudioGuestSeats}
+    requests={viewerSeatRequests.rows}
+    requestEnabled={viewerSeatRequests.enabled && !!onAudioGuestJoined && acceptedAudioGuestRoom!==selectedLiveHost.roomName}
+    requestBusy={viewerSeatRequests.busy}
+    requesterId={viewerAccountId}
+    onSeatAction={(action,seat,request)=>void viewerSeatRequests.action(action,seat,request)}
     onOpenGuestProfile={(userId) => {
       if (userId) setViewerProfileUserId(userId);
     }}
@@ -11315,10 +11341,10 @@ const NavItem = React.memo(function NavItem({
     </Pressable>
   );
 });
-function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibilityChange, onOpenFollowProfile, onOpenFavoritePost }: { onOpenFavoritePost?: (postId: string) => void; viewerId: string; userId: string | null; onBack?: () => void; onMessage?: (userId: string) => void | Promise<void>; onSettingsVisibilityChange?: (visible: boolean) => void; onOpenFollowProfile?: (userId: string) => void }) {
+function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibilityChange, onOpenFollowProfile, onOpenFavoritePost, onOpenLive, onOpenDrafts }: { onOpenLive?: () => void; onOpenDrafts?: () => void; onOpenFavoritePost?: (postId: string) => void; viewerId: string; userId: string | null; onBack?: () => void; onMessage?: (userId: string) => void | Promise<void>; onSettingsVisibilityChange?: (visible: boolean) => void; onOpenFollowProfile?: (userId: string) => void }) {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [notificationHostId, setNotificationHostId] = useState<string | null>(null);
-  const [showProfileMore, setShowProfileMore] = useState(false);
+  const [showCreatorFinance, setShowCreatorFinance] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [followListVisible, setFollowListVisible] = useState(false);
   const [followListTab, setFollowListTab] = useState<'Followers' | 'Following'>('Followers');
@@ -11909,6 +11935,7 @@ function ProfileScreen({ userId, viewerId, onBack, onMessage, onSettingsVisibili
     : profile.username ?? ''
 );
           setProfileBio(profile.bio ?? '');
+          setProfileCover(profile.cover_url || null);
           console.log('PROFILE_IMAGE_DIAGNOSTIC', {
   hasAvatar: Boolean(profile.avatar_url),
   avatarIsLocal: profile.avatar_url?.startsWith('file:') ?? false,
@@ -11938,9 +11965,9 @@ setProfileImage(profile.avatar_url ?? null);
           const data = JSON.parse(saved);
           setProfileLocation(data.location ?? '');
           setProfileGender(data.gender ?? '');
-          setProfileCover(profile?.cover_url || null);
 
-          if (!profile?.avatar_url && data.image) {
+
+          if (profileId === authData.user.id && !profile?.avatar_url && data.image) {
             setProfileImage(data.image);
           }
         }
@@ -12323,10 +12350,9 @@ setProfileImage(profile.avatar_url ?? null);
 
   const tabs = [
     { icon: 'grid-outline', label: 'Videos' },
+    { icon: 'lock-closed-outline', label: 'Private' },
     { icon: 'repeat', label: 'Reposts' },
     { icon: 'bookmark-outline', label: 'Favorites' },
-    // Liked videos stays hidden until a real liked-post query and access policy exist.
-    { icon: 'lock-closed-outline', label: 'Private' },
   ];
 
   if (isEditingProfile) {
@@ -12678,20 +12704,15 @@ const { error: profileError } = await supabase
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 130 }}
       >
-        {/* LIVEXA_BF03_COMPACT_PROFILE_V1 */}
-        <View style={{ backgroundColor: '#020506', paddingHorizontal: 18, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) + 4 : 12 }}>
-          <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            {isOwnProfile ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="play-outline" size={25} color="#19F45B" />
-                <Text style={{ color: '#FFFFFF', fontSize: 21, fontWeight: '900' }}>LIVEXA</Text>
-              </View>
-            ) : (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => onBack?.()} style={{ width: 40, height: 42, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="chevron-back" size={27} color="#FFFFFF" />
-              </Pressable>
-            )}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {/* PF03 approved shared compact profile */}
+        <View style={{backgroundColor:'#080B12',paddingHorizontal:14,paddingTop:Platform.OS==='android'?(StatusBar.currentHeight??0)+4:12,overflow:'hidden'}}>
+          {profileCover && profileUserId === userId && !profileLocked ? <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:156}}>
+            <Image source={{uri:profileCover}} resizeMode="cover" style={{width:'100%',height:'100%'}} />
+            {Array.from({length:32},(_,i)=><View key={i} style={{position:'absolute',left:0,right:0,top:i*156/32,height:156/32+0.5,backgroundColor:`rgba(8,11,18,${0.25+0.75*Math.pow(i/31,1.4)})`}}/>)}
+          </View>:null}
+          <View style={{height:40,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            {isOwnProfile && profileUserId===userId ? <Pressable accessibilityLabel="Edit profile" onPress={()=>setIsEditingProfile(true)} hitSlop={8}><Ionicons name="pencil-outline" size={22} color="#fff"/></Pressable>:<Pressable accessibilityLabel="Back" onPress={onBack} hitSlop={8}><Ionicons name="chevron-back" size={25} color="#fff"/></Pressable>}
+            <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
               {!isOwnProfile &&
                 isFollowing &&
                 !!profileUserId &&
@@ -12728,95 +12749,21 @@ const { error: profileError } = await supabase
                     onClose={() => setNotificationHostId(null)}
                   />
               )}
-              {isOwnProfile && profileUserId === userId && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Settings and privacy"
-                  onPress={() => {
-                    setShowProfileSettings(true);
-                    onSettingsVisibilityChange?.(true);
-                  }}
-                  style={{ width: 38, height: 42, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Ionicons name="menu-outline" size={27} color="#19F45B" />
-                </Pressable>
-              )}
+              {isOwnProfile && profileUserId===userId && <><Pressable accessibilityLabel="Share profile" onPress={handleShareProfile} hitSlop={8}><Ionicons name="share-outline" size={23} color="#fff"/></Pressable><Pressable accessibilityLabel="Settings and privacy" onPress={()=>{setShowProfileSettings(true);onSettingsVisibilityChange?.(true);}} hitSlop={8}><Ionicons name="settings-outline" size={23} color="#fff"/></Pressable></>}
             </View>
           </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 16 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={2} style={{ color: '#FFFFFF', fontSize: 26, lineHeight: 32, fontWeight: '900' }}>{displayName || 'Profile'}</Text>
-              {displayUsername ? <Text numberOfLines={1} style={{ color: '#C7CDD2', fontSize: 14, marginTop: 4 }}>@{displayUsername}</Text> : null}
+          <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:4}}>
+            <View style={{flex:1,minWidth:0}}>
+              <Text numberOfLines={2} style={{color:'#fff',fontSize:24,fontWeight:'900'}}>{displayName||'Profile'}</Text>
+              {!!displayUsername && <Text numberOfLines={1} style={{color:'#C7CDD2',fontSize:12}}>@{displayUsername}</Text>}
+              <View style={{flexDirection:'row',marginTop:10,gap:5}}>
+                {([[profileStats.following,'Following'],[visibleFollowerCount,'Followers'],[profileStats.likes,'Likes']] as const).map(([value,label])=><Pressable key={label} disabled={label==='Likes'||profileLocked} onPress={()=>{if(label!=='Likes'){setFollowListTab(label);setFollowListVisible(true);}}} style={{flex:1,minWidth:0}}><Text numberOfLines={1} adjustsFontSizeToFit style={{color:'#fff',fontSize:16,fontWeight:'800'}}>{profileStatsReady?Number(value).toLocaleString():'—'}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{color:'#C7CDD2',fontSize:11}}>{label}</Text></Pressable>)}
+              </View>
             </View>
-            <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: '#19F45B', backgroundColor: '#07100C', padding: 3 }}>
-              {profileImage ? (
-                <Image source={{ uri: profileImage }} resizeMode="cover" style={{ width: '100%', height: '100%', borderRadius: 43 }} />
-              ) : (
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={38} color="#697580" /></View>
-              )}
-            </View>
+            <View style={{width:76,height:76,borderRadius:38,borderWidth:1,borderColor:'#19F45B',padding:2,backgroundColor:'#080B12'}}>{profileImage?<Image source={{uri:profileImage}} style={{width:'100%',height:'100%',borderRadius:36}}/>:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Ionicons name="person-outline" size={32} color="#89939C"/></View>}</View>
           </View>
-
-          {/* Three equal stats columns, kept on one line */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              marginBottom: 12,
-            }}
-          >
-            {[
-              [profileStats.following, 'Following'],
-              [visibleFollowerCount, 'Followers'],
-              [profileStats.likes, 'Likes'],
-            ].map(([value, label], index) => (
-              <React.Fragment key={label}>
-                {index > 0 ? <View style={{ width: 1, height: 38, backgroundColor: 'rgba(174,184,192,0.38)', marginHorizontal: 8 }} /> : null}
-                <Pressable
-                   disabled={label === 'Likes'}
-                   onPress={() => {
-                     if (label === 'Followers' || label === 'Following') {
-                       setFollowListTab(label as 'Followers' | 'Following');
-                       setFollowListVisible(true);
-                     }
-                   }}
-                   style={{ flex: 1, minWidth: 0, alignItems: 'center' }}
-                 >
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: '#FFFFFF', fontSize: 19, lineHeight: 23, fontWeight: '900' }}>
-                    {profileStatsReady ? Number(value).toLocaleString() : '\u2014'}
-                  </Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: '#D0D5D9', fontSize: 12, lineHeight: 17, marginTop: 2 }}>
-                    {label}
-                  </Text>
-                </Pressable>
-              </React.Fragment>
-            ))}
-          </View>
-
-          {displayBio ? (
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: 14,
-                lineHeight: 20,
-                textAlign: 'center',
-                marginBottom: 4,
-              }}
-            >
-              {displayBio}
-            </Text>
-          ) : null}
-        </View>
-
-        <View
-          style={{
-            flexDirection: 'row',
-            gap: 10,
-            paddingHorizontal: 18,
-            marginTop: 12,
-          }}
-        >
+          {!!displayBio && <Text style={{color:'#fff',fontSize:13,lineHeight:18,marginTop:10}}>{displayBio}</Text>}
+          <View style={{flexDirection:'row',gap:6,marginTop:10,marginBottom:8}}>
           {!isOwnProfile && (
           <Pressable onPress={handleProfileFollow}
             disabled={followBusy || !followButtonReady}
@@ -12824,8 +12771,8 @@ const { error: profileError } = await supabase
             accessibilityState={{ disabled: followBusy || !followButtonReady, busy: followBusy }}
             style={{
               flex: 1,
-              height: 44,
-              borderRadius: 12,
+              height: 34,
+              borderRadius: 7,
               backgroundColor: followButtonSelected ? '#111C18' : '#19F45B',
               borderWidth: 1,
               borderColor: followButtonSelected ? '#315340' : '#19F45B',
@@ -12837,20 +12784,20 @@ const { error: profileError } = await supabase
             <Text
               style={{
                 color: followButtonSelected ? '#19F45B' : '#021006',
-                fontSize: 14,
+                fontSize: 12,
                 fontWeight: '700',
               }}
             >{followButtonLabel}</Text>
           </Pressable>
           )}
 
-          {!isOwnProfile && (
+          {!isOwnProfile && onMessage && profileUserId === userId && (
           <Pressable
             onPress={() => profileUserId && onMessage?.(profileUserId)}
             style={{
               flex: 1,
-              height: 44,
-              borderRadius: 12,
+              height: 34,
+              borderRadius: 7,
               backgroundColor: '#141B22',
               borderWidth: 1,
               borderColor: '#303D47',
@@ -12864,7 +12811,7 @@ const { error: profileError } = await supabase
             <Text
               style={{
                 color: '#FFFFFF',
-                fontSize: 14,
+                fontSize: 12,
                 fontWeight: '700',
               }}
             >
@@ -12873,65 +12820,8 @@ const { error: profileError } = await supabase
           </Pressable>
           )}
 
-          {isOwnProfile && (
-          <Pressable
-            onPress={() => setIsEditingProfile(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Edit profile"
-            style={{
-              flex: 1,
-              height: 44,
-              borderRadius: 10,
-              backgroundColor: '#192128',
-              borderWidth: 1,
-              borderColor: '#34414A',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: 14,
-                fontWeight: '800',
-              }}
-            >
-              Edit profile
-            </Text>
-          </Pressable>
-          )}
-          {isOwnProfile && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Share profile"
-              onPress={handleShareProfile}
-              style={{
-                flex: 1,
-                height: 44,
-                borderRadius: 10,
-                backgroundColor: '#192128',
-                borderWidth: 1,
-                borderColor: '#34414A',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'row',
-                gap: 7,
-              }}
-            >
-              <Ionicons
-                name="share-outline"
-                size={17}
-                color="#FFFFFF"
-              />
-              <Text style={{
-                color: '#FFFFFF',
-                fontSize: 14,
-                fontWeight: '800',
-              }}>
-                Share profile
-              </Text>
-            </Pressable>
-          )}
+            {isOwnProfile && profileUserId===userId && ([{label:'Balance',icon:'wallet-outline',action:()=>setShowCreatorFinance(true)},{label:'LIVE',icon:'videocam-outline',action:onOpenLive},{label:'Edit Profile',icon:'pencil-outline',action:()=>setIsEditingProfile(true)}] as const).filter(item=>!!item.action).map(item=><Pressable key={item.label} accessibilityRole="button" onPress={item.action} style={{flex:1,minHeight:34,borderRadius:17,borderWidth:1,borderColor:'#35404A',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4}}><Ionicons name={item.icon} size={15} color="#19F45B"/><Text numberOfLines={1} adjustsFontSizeToFit style={{color:'#fff',fontSize:11,fontWeight:'700'}}>{item.label}</Text></Pressable>)}
+          </View>
         </View>
 
         <View
@@ -12951,10 +12841,13 @@ const { error: profileError } = await supabase
             return (
               <Pressable
                 key={tab.label}
+                accessibilityLabel={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{selected:isActive}}
                 onPress={() => setActiveProfileTab(tab.label)}
                 style={{
                   flex: 1,
-                  height: 48,
+                  height: 40,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -12965,23 +12858,12 @@ const { error: profileError } = await supabase
                   color={isActive ? '#FFFFFF' : '#8A949C'}
                 />
 
-                <Text
-                  style={{
-                    color: isActive ? '#FFFFFF' : '#8A949C',
-                    fontSize: 14,
-                    fontWeight: isActive ? '800' : '600',
-                    marginTop: 5,
-                  }}
-                >
-                  {tab.label}
-                </Text>
-
                 {isActive && (
                   <View
                     style={{
                       position: 'absolute',
                       bottom: 0,
-                      width: '82%',
+                      width: '40%',
                       height: 3,
                       borderRadius: 3,
                       backgroundColor: '#19F45B',
@@ -13007,6 +12889,7 @@ const { error: profileError } = await supabase
               backgroundColor: '#020506',
             }}
           >
+            {activeProfileTab==='Videos' && isOwnProfile && profileUserId===userId && onOpenDrafts && <Pressable accessibilityLabel="Open drafts" onPress={onOpenDrafts} style={{width:'33.3333%',aspectRatio:0.73,padding:1}}><View style={{flex:1,backgroundColor:'#141923',alignItems:'center',justifyContent:'center',gap:6}}><Ionicons name="document-text-outline" size={26} color="#fff"/><Text style={{color:'#fff',fontSize:13,fontWeight:'700'}}>Drafts</Text></View></Pressable>}
             {displayedProfilePosts.map((post) => {
               const imageUri = post.thumbnail_url || null;
 
@@ -13200,83 +13083,6 @@ const { error: profileError } = await supabase
             ))}
           </View>
         )}
-        {/* All selectable profile collections above use real data. */}
-        {showProfileMore && (
-          <Pressable
-            onPress={() => setShowProfileMore(false)}
-            style={{
-              position: 'absolute',
-              top: 68,
-              right: 18,
-              zIndex: 50,
-            }}
-          >
-            <View
-              style={{
-                width: 210,
-                borderRadius: 16,
-                backgroundColor: '#10171B',
-                borderWidth: 1,
-                borderColor: '#2B363D',
-                paddingVertical: 8,
-              }}
-            >
-              <Pressable
-                onPress={() => setShowProfileMore(false)}
-                style={{ paddingHorizontal: 18, paddingVertical: 14 }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
-                  Account Settings
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setShowProfileMore(false)}
-                style={{ paddingHorizontal: 18, paddingVertical: 14 }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
-                  Privacy
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setShowProfileMore(false)}
-                style={{ paddingHorizontal: 18, paddingVertical: 14 }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
-                  Help & Support
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={async () => {
-                  setShowProfileMore(false);
-
-                  const { error } = await (async () => {
-              try {
-                await deactivateLivexaPushDevice();
-                return await supabase.auth.signOut({
-                  scope: 'local'
-                });
-              } finally {
-                finishLivexaPushLogout();
-              }
-            })();
-
-                  if (error) {
-                    console.error('AUTH_LOGOUT_ERROR:', error.message);
-                  } else {
-                    console.log('AUTH_LOGOUT_OK');
-                  }
-                }}
-                style={{ paddingHorizontal: 18, paddingVertical: 14 }}
-              >
-                <Text style={{ color: '#FF6B76', fontSize: 15, fontWeight: '800' }}>
-                  Log Out
-                </Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        )}
         <Modal
           visible={!!selectedProfilePost && selectedProfilePost.user_id === userId && !profileLocked}
           animationType="fade"
@@ -13389,6 +13195,7 @@ const { error: profileError } = await supabase
             onOpenFollowProfile?.(id);
           }}
         />
+        <LivexaCreatorFinanceScreen visible={showCreatorFinance && isOwnProfile && profileUserId===userId && userId===viewerId} onClose={()=>setShowCreatorFinance(false)}/>
         <LiveSocialSettingsScreen
           visible={showProfileSettings && isOwnProfile && profileUserId === userId}
           onClose={() => { setShowProfileSettings(false); onSettingsVisibilityChange?.(false); }}
